@@ -275,18 +275,20 @@ export class AppController {
     this.elLiveObjective.textContent = obj.text;
     this.elLiveObjective.classList.toggle('urgent', obj.urgent);
 
-    // Thermal Overclock Sweet-Spot Gauge & Coolant Vent Button
+    // Thermal Overclock Floating Pill: ONLY visible while actively tapping or overheated (keeps bay 90% open!)
     const inSweet = this.engine.isInSweetSpot();
     const overheated = this.engine.isOverheated();
+    const showCombo = s.comboHeat > 6 || overheated;
+    this.elComboPill.classList.toggle('hidden', !showCombo);
     this.elComboMult.textContent = overheated ? 'HOT!' : `${this.engine.getComboMultiplier()}x`;
     this.elComboFill.style.width = `${Math.round(s.comboHeat)}%`;
     this.elComboPill.classList.toggle('sweet-spot', inSweet);
     this.elComboPill.classList.toggle('overheated', overheated);
     this.elComboZoneHint.textContent = overheated
-      ? `COOL ${s.overheatTimer.toFixed(1)}s`
+      ? `${s.overheatTimer.toFixed(1)}s`
       : inSweet
-      ? 'SWEET SPOT!'
-      : `HEAT ${Math.round(s.comboHeat)}%`;
+      ? 'CRIT!'
+      : `${Math.round(s.comboHeat)}%`;
 
     const showVent = s.launchPhase === 'assembling' && !overheated && s.comboHeat >= 68;
     this.elBtnVent.classList.toggle('hidden', !showVent);
@@ -339,19 +341,16 @@ export class AppController {
     if (s.doubleLaunchArmed) buffs.push(`<div class="buff-chip frenzy">2x LAUNCH ARMED</div>`);
     this.elActiveBuffs.innerHTML = buffs.join('');
 
-    // Engineer Bot Skills Rail
+    // Compact Horizontal Bot Skill Icon Badges (never blocks welding arm!)
     const unlockedBots = ENGINEER_BOTS.filter((b) => this.engine.isBotUnlocked(b.id));
     this.elBotSkills.innerHTML = unlockedBots
       .map((bot) => {
         const cd = s.botCooldowns[bot.id];
         const ready = cd <= 0;
         return `
-          <button class="bot-skill-btn ${ready ? 'ready' : 'cooldown'}" data-bot="${bot.id}" ${ready ? '' : 'disabled'}>
+          <button class="bot-skill-btn ${ready ? 'ready' : 'cooldown'}" data-bot="${bot.id}" title="${bot.name}" ${ready ? '' : 'disabled'}>
             <img src="./assets/sprites/bot_${bot.id}.png" alt="${bot.name}" />
-            <span class="bot-skill-meta">
-              <span class="bot-skill-name">${bot.name}</span>
-              <span class="bot-skill-cd">${ready ? 'READY' : formatDuration(cd)}</span>
-            </span>
+            <span class="bot-skill-cd">${ready ? 'GO!' : formatDuration(cd)}</span>
           </button>`;
       })
       .join('');
@@ -435,19 +434,15 @@ export class AppController {
         </div>`;
     }).join('');
 
-    const req = this.engine.getCurrentWorkRequired();
-    const pctPerSec = ((this.engine.getPassiveWorkPerSec() / req) * 100).toFixed(1);
-    const pctPerTap = ((this.engine.getTapWorkPower() / req) * 100).toFixed(1);
-
+    // Clean airy Upgrades list — compact 1-line buy toggle, 3 full cards visible above AdMob banner!
     this.elDockBody.innerHTML = `
-      <div class="dock-toolbar">
-        <span class="dock-summary">Auto: +${pctPerSec}%/s · Tap: +${pctPerTap}%</span>
+      ${rows}
+      <div class="dock-toolbar" style="justify-content:center;padding-top:2px;">
         <div class="seg-btns">
-          <button class="seg-btn ${this.buyAmount === 1 ? 'active' : ''}" data-buy-amt="1">x1</button>
-          <button class="seg-btn ${this.buyAmount === 10 ? 'active' : ''}" data-buy-amt="10">x10</button>
+          <button class="seg-btn ${this.buyAmount === 1 ? 'active' : ''}" data-buy-amt="1">BUY x1</button>
+          <button class="seg-btn ${this.buyAmount === 10 ? 'active' : ''}" data-buy-amt="10">BUY x10</button>
         </div>
-      </div>
-      ${rows}`;
+      </div>`;
   }
 
   private getTechIcon(branch: TechBranch, id: string): string {
@@ -818,7 +813,7 @@ export class AppController {
     const owned = this.engine.state.removeAdsOwned;
     this.openModal(`
       <div class="modal-header">
-        <h2 class="modal-title">BOOSTS &amp; VIP STORE</h2>
+        <h2 class="modal-title">BOOSTS &amp; TROPHIES</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
       <div class="modal-inner">
@@ -855,9 +850,14 @@ export class AppController {
             <span class="buy-sub">AD</span>
           </button>
         </div>
-        <button id="shop-restore" class="btn-secondary">Restore Purchase</button>
+        <div class="modal-btn-row">
+          <button id="shop-open-trophies" class="btn-primary btn-blue">Trophy Hall</button>
+          <button id="shop-restore" class="btn-secondary">Restore VIP</button>
+        </div>
       </div>
     `);
+
+    document.getElementById('shop-open-trophies')!.onclick = () => this.openAchievementsModal();
 
     document.getElementById('shop-buy-noads')!.onclick = async () => {
       const res = await f7Bridge.purchaseRemoveAds();

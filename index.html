@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#E2E8F0" />
+    <meta name="theme-color" content="#CFD8E3" />
     <title>Mecha Forge: Hangar Idle</title>
     <link rel="icon" type="image/png" href="./assets/ui/favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -18,7 +18,7 @@
   </head>
   <body>
     <div id="app">
-      <!-- DUAL SPLASH SCREEN #1: GAME TITLE SPLASH WITH 3D BLENDER EMBLEM -->
+      <!-- DUAL SPLASH SCREEN #1: GAME TITLE SPLASH -->
       <div id="splash-game" class="splash-screen splash-game active" aria-label="Mecha Forge Title Splash">
         <img class="splash-key-art" src="./assets/bg/title_splash_art.png" alt="Mecha Forge Hangar" />
         <div class="splash-game-overlay">
@@ -52,112 +52,86 @@
 
       <!-- MAIN GAME PORTRAIT SHELL -->
       <div id="game-shell" class="game-shell">
-        <!-- TOP 62%: LIVE ANIMATED 2D MECHA HANGAR DIORAMA -->
+        <!-- TOP 60%: WIDE-OPEN ANIMATED 2D MECHA HANGAR DIORAMA -->
         <section class="diorama-zone" aria-label="Mecha Hangar Bay">
           <canvas id="hangar-canvas"></canvas>
 
-          <!-- Top 3D-Framed HUD Bar -->
+          <!-- SINGLE ULTRA-CLEAN TOP HUD BAR (Leaves 90% of Hangar Bay Open!) -->
           <header class="hud-top">
-            <div class="currency-group">
-              <div class="currency-pill" id="hud-alloy-pill" title="Alloy Credits">
-                <img src="./assets/ui/icon_alloy.png" alt="Alloy" class="hud-icon" />
-                <div class="currency-text">
-                  <span id="hud-alloy" class="currency-val">0</span>
-                  <span id="hud-wps" class="currency-sub">2.1/s</span>
-                </div>
-              </div>
-              <div class="currency-pill bp-pill" id="hud-bp-pill" title="Orbital Blueprints">
-                <img src="./assets/ui/icon_blueprint.png" alt="BP" class="hud-icon" />
-                <div class="currency-text">
-                  <span id="hud-bp" class="currency-val">0</span>
-                  <span class="currency-sub">BP</span>
-                </div>
+            <div class="currency-pill" id="hud-alloy-pill" title="Alloy Credits">
+              <img src="./assets/ui/icon_alloy.png" alt="Alloy" class="hud-icon" />
+              <div class="currency-text">
+                <span id="hud-alloy" class="currency-val">0</span>
+                <span id="hud-wps" class="currency-sub">+2.0%/s</span>
               </div>
             </div>
 
+            <!-- Compact Center Mecha Stage & Progress Pill -->
+            <div class="center-stage-pill">
+              <div class="csp-row">
+                <span id="bay-class-name" class="csp-name">Scout MK-I</span>
+                <span id="bay-payout-tag" class="csp-pay">+160</span>
+              </div>
+              <div class="stage-bar-wrap">
+                <div id="bay-progress-fill" class="stage-bar-fill" style="width: 0%"></div>
+                <div class="stage-segments">
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <span id="bay-progress-pct" class="stage-pct-label">0%</span>
+              </div>
+            </div>
+
+            <!-- Only 3 Slim Action Buttons (Daily/Trophy, Boosts/Shop, Settings) -->
             <div class="hud-actions">
-              <button class="icon-btn" id="btn-daily" title="7-Day Daily Rewards" aria-label="Daily Rewards">
+              <button class="icon-btn" id="btn-daily" title="Daily & Trophies" aria-label="Daily Rewards">
                 <img src="./assets/ui/icon_gift.png" alt="Daily" class="btn-img-ico" />
                 <span id="badge-daily" class="dot-badge hidden">!</span>
               </button>
-              <button class="icon-btn" id="btn-achievements" title="Achievements" aria-label="Achievements">
-                <img src="./assets/ui/icon_trophy.png" alt="Achievements" class="btn-img-ico" />
+              <button class="icon-btn" id="btn-shop" title="Boosts & VIP Store" aria-label="Shop">
+                <img src="./assets/ui/icon_shop.png" alt="Shop" class="btn-img-ico" />
                 <span id="badge-ach" class="dot-badge hidden">0</span>
               </button>
-              <button class="icon-btn" id="btn-shop" title="Boosts & Remove Ads" aria-label="Shop">
-                <img src="./assets/ui/icon_shop.png" alt="Shop" class="btn-img-ico" />
-              </button>
-              <button class="icon-btn" id="btn-settings" title="Settings & About" aria-label="Settings">
+              <button class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">
                 <img src="./assets/ui/icon_settings.png" alt="Settings" class="btn-img-ico" />
               </button>
             </div>
           </header>
 
-          <!-- Active Mecha Stage Console + Live Objective Guide -->
-          <div class="bay-status-strip">
-            <div class="bay-title-row">
-              <div class="bay-mecha-name">
-                <span id="bay-class-name">Scout MK-I</span>
-                <span id="bay-stage-label" class="bay-stage-tag">Stage 0/5</span>
-              </div>
-              <div id="bay-payout-tag" class="bay-payout-tag">+160 Alloy</div>
+          <!-- Hidden legacy IDs kept clean for state binding -->
+          <span id="hud-bp" class="hidden">0</span>
+          <span id="hud-bp-pill" class="hidden"></span>
+          <span id="bay-stage-label" class="hidden"></span>
+          <div id="live-objective-bar" class="hidden"></div>
+          <button id="btn-achievements" class="hidden"></button>
+          <button id="btn-ad-boost" class="hidden"></button>
+          <button id="btn-ad-launch" class="hidden"></button>
+
+          <!-- CONTEXTUAL ONLY: Overclock Combo appears ONLY while actively tapping! -->
+          <div id="combo-pill" class="floating-combo hidden">
+            <img src="./assets/ui/icon_fire.png" alt="" class="mini-ico" />
+            <span id="combo-mult" class="combo-mult">1x</span>
+            <div class="combo-track">
+              <div class="sweet-spot-zone"></div>
+              <div id="combo-fill" class="combo-fill" style="width: 0%"></div>
             </div>
-            <div class="stage-bar-wrap">
-              <div id="bay-progress-fill" class="stage-bar-fill" style="width: 0%"></div>
-              <div class="stage-segments">
-                <span></span><span></span><span></span><span></span><span></span>
-              </div>
-              <span id="bay-progress-pct" class="stage-pct-label">0%</span>
-            </div>
-            <div id="live-objective-bar" class="live-objective-bar">
-              TAP THE MECHA TO WELD &amp; HIT 5x SWEET SPOT!
-            </div>
+            <span id="combo-zone-hint" class="combo-zone-hint">0%</span>
           </div>
 
-          <!-- Left-side Thermal Overclock Gauge (with Golden Sweet Spot & Coolant Vent Skill) + Rush Timer -->
-          <div class="diorama-left-rail">
-            <div id="combo-pill" class="combo-pill">
-              <div class="combo-head">
-                <img src="./assets/ui/icon_fire.png" alt="Heat" class="mini-ico" />
-                <span id="combo-mult" class="combo-mult">1x</span>
-              </div>
-              <div class="combo-track">
-                <div class="sweet-spot-zone" title="Golden Sweet Spot 65%-94%"></div>
-                <div id="combo-fill" class="combo-fill" style="width: 0%"></div>
-              </div>
-              <div id="combo-zone-hint" class="combo-zone-hint">HEAT 0%</div>
+          <!-- CONTEXTUAL ONLY: Bottom-corner compact skill/rush chips (never block center mecha!) -->
+          <div class="bay-bottom-left">
+            <button id="btn-coolant-vent" class="mini-action-chip blue hidden">VENT! +6%</button>
+            <div id="rush-badge" class="mini-action-chip red hidden">
+              RUSH <span id="rush-mult-txt">2.5x</span> · <span id="rush-timer-txt">38s</span>
             </div>
-
-            <button id="btn-coolant-vent" class="vent-skill-btn hidden" title="Coolant Vent: Lock Sweet Spot + 6% Burst!">
-              VENT! +6%
-            </button>
-
-            <div id="rush-badge" class="rush-badge hidden">
-              <div class="rush-top">RUSH <span id="rush-mult-txt">2.5x</span></div>
-              <div id="rush-timer-txt" class="rush-clock">38.0s</div>
-            </div>
-
-            <button id="btn-start-rush" class="rush-accept-btn" title="Start 38s Rush Challenge for 2.5x-5x Payout!">
-              RUSH 2.5x
-            </button>
-
+            <button id="btn-start-rush" class="mini-action-chip orange hidden">RUSH 2.5x</button>
             <div id="active-buffs" class="active-buffs"></div>
           </div>
 
-          <!-- Right-side Specialist Engineer Bots & 3D Quick Boost Buttons -->
-          <div class="diorama-right-rail">
+          <div class="bay-bottom-right">
             <div id="bot-skills-rail" class="bot-skills-rail"></div>
-            <button id="btn-ad-boost" class="quick-boost-btn blue" title="Watch Rewarded Ad for 2x Speed">
-              <img src="./assets/ui/icon_shop.png" alt="2x" class="qb-ico" />
-              <span class="qb-top">2x 10m</span>
-            </button>
-            <button id="btn-ad-launch" class="quick-boost-btn orange" title="Instant Launch via Rewarded Ad">
-              <img src="./assets/ui/icon_rocket.png" alt="Launch" class="qb-ico" />
-              <span class="qb-top">LAUNCH</span>
-            </button>
           </div>
 
-          <!-- Massive 3D Red-Gold Manual "IGNITE LAUNCH!" Cockpit Trigger at 100% -->
+          <!-- Massive Manual IGNITE LAUNCH! Trigger at 100% -->
           <button id="btn-ignite-launch" class="ignite-launch-btn hidden">
             <img src="./assets/ui/icon_rocket.png" alt="Ignite" class="ignite-ico" />
             <span>IGNITE LAUNCH! <small>+25% BONUS</small></span>
@@ -167,7 +141,7 @@
           <div id="toast-host" class="toast-host"></div>
         </section>
 
-        <!-- BOTTOM 38%: 3D-SKINNED COMPACT TABBED CONTROL DOCK -->
+        <!-- BOTTOM 40%: CLEAN AIRY TABBED CONTROL DOCK -->
         <section class="control-dock" aria-label="Hangar Controls">
           <nav class="dock-tabs" role="tablist">
             <button class="dock-tab active" data-tab="upgrades" role="tab">
@@ -189,16 +163,16 @@
           <div id="dock-body" class="dock-body"></div>
         </section>
 
-        <!-- SAFE-AREA BANNER RESERVE (for AdMob Banner above Android Nav Bar) -->
+        <!-- SAFE-AREA BANNER RESERVE -->
         <div id="ad-banner-spacer" class="ad-banner-spacer" aria-hidden="true"></div>
       </div>
 
-      <!-- MODAL OVERLAY CONTAINER (3D ARMORED FRAME) -->
+      <!-- MODAL OVERLAY CONTAINER -->
       <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
         <div id="modal-card" class="modal-card"></div>
       </div>
 
-      <!-- 3-STEP INTERACTIVE ONBOARDING OVERLAY -->
+      <!-- LIVE REACTIVE ONBOARDING STRIP -->
       <div id="onboarding-overlay" class="onboarding-overlay hidden"></div>
     </div>
 
