@@ -153,13 +153,13 @@ export class HangarDioramaRenderer {
       this.spawnSteam(this.mechaCenterX, this.mechaFootY - 12, 8);
       this.labels.push({
         x: this.mechaCenterX,
-        y: this.mechaFootY - this.mechaDrawH * 0.65,
-        vy: -42,
-        text: `STAGE ${ev.stage}/5 COMPLETE!`,
+        y: this.mechaFootY - this.mechaDrawH * 0.62,
+        vy: -38,
+        text: `STAGE ${ev.stage}/5!`,
         color: '#22D3EE',
-        life: 1.15,
-        maxLife: 1.15,
-        scale: 1.22,
+        life: 1.05,
+        maxLife: 1.05,
+        scale: 1.05,
       });
     } else if (ev.type === 'hotspot_hit') {
       const x = ev.x ?? this.mechaCenterX;
@@ -496,26 +496,23 @@ export class HangarDioramaRenderer {
       this.drawHotspotTarget(ctx);
     }
 
-    // 13b. First-time clear visual "TAP TO WELD!" prompt until player lands 5 taps
-    if (this.engine.state.totalTaps < 5 && phase === 'assembling' && !this.engine.hotspot.active) {
-      const pulse = 1 + 0.08 * Math.sin(this.time * 7);
+    // 13b. Subtle, non-intrusive pulsing crosshair ring on first tap only (NEVER covers mecha art!)
+    if (this.engine.state.totalTaps === 0 && phase === 'assembling' && !this.engine.hotspot.active) {
+      const pulse = 1 + 0.12 * Math.sin(this.time * 6);
       const px = this.mechaCenterX;
-      const py = this.mechaFootY - this.mechaDrawH * 0.46;
+      const py = this.mechaFootY - this.mechaDrawH * 0.48;
       ctx.save();
       ctx.translate(px, py);
-      ctx.scale(pulse, pulse);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      ctx.strokeStyle = '#F97316';
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.85)';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.roundRect(-84, -20, 168, 40, 12);
-      ctx.fill();
+      ctx.arc(0, 0, 26 * pulse, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.font = '800 16px "Chakra Petch", "Russo One", sans-serif';
-      ctx.fillStyle = '#FEF08A';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('TAP MECHA TO WELD!', 0, 1);
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -788,10 +785,10 @@ export class HangarDioramaRenderer {
       ctx.stroke();
     }
 
-    // Streaming cel-shaded mechanical parts riding on top of conveyor!
+    // Streaming cel-shaded 3D mechanical parts riding cleanly ON TOP of the conveyor belt!
     const cpInfo = this.assets.manifest.conveyorParts;
-    const partSpacing = Math.max(58, 92 - Math.min(34, this.engine.state.upgrades.conveyor * 1.2));
-    const partSize = 34;
+    const partSpacing = Math.max(66, 98 - Math.min(32, this.engine.state.upgrades.conveyor * 1.2));
+    const partSize = 32;
     const totalSlots = Math.ceil(this.width / partSpacing) + 2;
     const shift = this.conveyorOffset % partSpacing;
     const baseIdx = Math.floor(this.conveyorOffset / partSpacing);
@@ -806,7 +803,7 @@ export class HangarDioramaRenderer {
         cpInfo.frameW,
         cpInfo.frameH,
         px,
-        beltY - partSize + 10,
+        beltY - partSize + 4,
         partSize,
         partSize
       );

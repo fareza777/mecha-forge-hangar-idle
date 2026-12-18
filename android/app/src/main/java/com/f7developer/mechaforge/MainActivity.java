@@ -1,5 +1,6 @@
 package com.f7developer.mechaforge;
 
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Window;
@@ -20,6 +21,18 @@ public class MainActivity extends BridgeActivity {
         if (controller != null) {
             controller.setAppearanceLightStatusBars(false);
             controller.setAppearanceLightNavigationBars(false);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String screen = intent != null ? intent.getStringExtra("screen") : null;
+        if (screen != null && getBridge() != null && getBridge().getWebView() != null) {
+            final String safe = screen.replaceAll("[^a-zA-Z0-9_-]", "");
+            runOnUiThread(() -> getBridge().getWebView().evaluateJavascript(
+                "window.__openScreen && window.__openScreen('" + safe + "')", null
+            ));
         }
     }
 }

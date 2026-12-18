@@ -74,6 +74,25 @@ export class AppController {
     });
     this.updateHud();
     this.renderDock();
+
+    (window as unknown as { __openScreen?: (name: string) => void }).__openScreen = (name: string) => {
+      this.closeModal();
+      this.elOnboarding.classList.add('hidden');
+      if (name === 'upgrades' || name === 'tech' || name === 'contracts' || name === 'codex') {
+        this.activeTab = name;
+        document.querySelectorAll<HTMLButtonElement>('.dock-tab').forEach((b) => {
+          b.classList.toggle('active', b.dataset.tab === name);
+        });
+        this.renderDock();
+      } else if (name === 'daily') this.openDailyModal();
+      else if (name === 'achievements') this.openAchievementsModal();
+      else if (name === 'shop') this.openShopModal();
+      else if (name === 'settings') this.openSettingsModal();
+      else if (name === 'onboarding') {
+        this.onboardingStep = 0;
+        this.renderOnboarding();
+      }
+    };
   }
 
   private bindStaticButtons(): void {
@@ -361,25 +380,25 @@ export class AppController {
       const mult = getUpgradeMilestoneMultiplier(lv);
       const statStr =
         def.baseWorkPerSec > 0
-          ? `+${formatRate(def.baseWorkPerSec * Math.max(1, lv) * mult)} WU/s`
+          ? `+${formatRate(def.baseWorkPerSec * Math.max(1, lv) * mult)}/s`
           : def.globalPayoutPctPerLv > 0
-          ? `+${Math.round(lv * def.globalPayoutPctPerLv * mult)}% Payout`
-          : `+${Math.round(lv * def.globalSpeedPctPerLv * mult)}% Speed`;
+          ? `+${Math.round(lv * def.globalPayoutPctPerLv * mult)}% Pay`
+          : `+${Math.round(lv * def.globalSpeedPctPerLv * mult)}% Spd`;
 
       return `
         <div class="upgrade-row ${canAfford ? 'affordable' : ''}">
           <div class="upg-icon-box">
             <img src="${def.icon}" alt="${def.name}" />
-            <span class="upg-lv-tag">Lv.${lv}</span>
           </div>
           <div class="upg-info">
             <div class="upg-head">
               <span class="upg-name">${def.name}</span>
-              <span class="upg-stat">${statStr}</span>
+              <span class="upg-lv-pill">Lv.${lv}</span>
             </div>
             <div class="milestone-row">
               <div class="milestone-bar"><div class="milestone-fill" style="width:${mPct}%"></div></div>
-              <span class="milestone-lbl">${lv}/${milestone.next} → ${milestone.multLabel}</span>
+              <span class="upg-stat">${statStr}</span>
+              <span class="milestone-lbl">${milestone.multLabel}</span>
             </div>
           </div>
           <button class="buy-btn" data-upgrade="${def.id}" ${canAfford ? '' : 'disabled'}>
@@ -426,12 +445,14 @@ export class AppController {
         return `
           <div class="collector-tile ${tileClass}">
             <div class="tile-ribbon">${node.name}</div>
-            <img class="tile-icon-md" src="${this.getTechIcon(node.branch, node.id)}" alt="${node.name}" />
-            <div class="tile-stat-chip">${node.effectLabel(lv || 1)}</div>
-            <div class="tile-mini-meta">Lv.${lv} / ${node.maxLevel}</div>
-            <button class="buy-btn blue tile-buy-btn" data-tech="${node.id}" ${canAfford ? '' : 'disabled'}>
-              <span>${maxed ? 'MAXED' : `${cost} BP`}</span>
-            </button>
+            <div class="tile-body">
+              <img class="tile-icon-md" src="${this.getTechIcon(node.branch, node.id)}" alt="${node.name}" />
+              <div class="tile-stat-chip">${node.effectLabel(lv || 1)}</div>
+              <div class="tile-mini-meta">Lv.${lv} / ${node.maxLevel}</div>
+              <button class="buy-btn blue tile-buy-btn" data-tech="${node.id}" ${canAfford ? '' : 'disabled'}>
+                <span>${maxed ? 'MAXED' : `${cost} BP`}</span>
+              </button>
+            </div>
           </div>`;
       })
       .join('');
@@ -452,9 +473,9 @@ export class AppController {
       </div>
       <div class="dock-toolbar">
         <div class="seg-btns">
-          <button class="seg-btn branch-pill ${this.activeTechBranch === 'speed' ? 'active' : ''}" data-branch="speed"><img src="./assets/ui/icon_speed.png" alt="" />SPD</button>
+          <button class="seg-btn branch-pill ${this.activeTechBranch === 'speed' ? 'active' : ''}" data-branch="speed"><img src="./assets/ui/icon_speed.png" alt="" />SPEED</button>
           <button class="seg-btn branch-pill ${this.activeTechBranch === 'automation' ? 'active' : ''}" data-branch="automation"><img src="./assets/ui/icon_auto.png" alt="" />AUTO</button>
-          <button class="seg-btn branch-pill ${this.activeTechBranch === 'contracts' ? 'active' : ''}" data-branch="contracts"><img src="./assets/ui/icon_value.png" alt="" />VAL</button>
+          <button class="seg-btn branch-pill ${this.activeTechBranch === 'contracts' ? 'active' : ''}" data-branch="contracts"><img src="./assets/ui/icon_value.png" alt="" />VALUE</button>
         </div>
         ${
           hasAutoBuyer
@@ -470,21 +491,30 @@ export class AppController {
       .map((id) => CONTRACTS.find((c) => c.id === id))
       .filter((c): c is NonNullable<typeof c> => Boolean(c));
 
-    // Top: 3-Column Visual Specialist Engineer Bot Roster (Huge 3D Characters, ZERO paragraphs!)
+    // Top: 3-Column Visual Specialist Engineer Bot Roster (Deep Color Ribbons!)
     const bots = ENGINEER_BOTS.map((bot) => {
       const unlocked = this.engine.isBotUnlocked(bot.id);
+      const colorCls = !unlocked
+        ? 'locked'
+        : bot.id === 'sparky'
+        ? 'orange'
+        : bot.id === 'magneto'
+        ? 'teal'
+        : 'red';
       const shortSkill =
         bot.id === 'sparky' ? '4x CRANE' : bot.id === 'magneto' ? '+45% ALLOY' : '2x LAUNCH';
       return `
-        <div class="collector-tile bot-tile ${unlocked ? 'orange' : 'locked'}">
+        <div class="collector-tile bot-tile ${colorCls}">
           <div class="tile-ribbon">${bot.name}</div>
-          <img class="tile-icon-md" src="./assets/sprites/bot_${bot.id}.png" alt="${bot.name}" style="${unlocked ? '' : 'filter:brightness(0.25);'}" />
-          <div class="bot-skill-pill">${shortSkill}</div>
-          <div class="tile-mini-meta">${unlocked ? 'ACTIVE' : `🔒 ${bot.unlockLaunches}`}</div>
+          <div class="tile-body">
+            <img class="tile-icon-md" src="./assets/sprites/bot_${bot.id}.png" alt="${bot.name}" style="${unlocked ? '' : 'filter:brightness(0.25);'}" />
+            <div class="bot-skill-pill">${shortSkill}</div>
+            <div class="tile-mini-meta">${unlocked ? 'ACTIVE' : `${bot.unlockLaunches} LAUNCH`}</div>
+          </div>
         </div>`;
     }).join('');
 
-    // Below: Compact Visual Reward Mission Trackers
+    // Below: Compact Visual Reward Mission Trackers (Zero overlapping pills!)
     const cards = active
       .map((c) => {
         const prog = Math.min(c.target, this.engine.getContractProgress(c));
@@ -495,7 +525,6 @@ export class AppController {
           <div class="upgrade-row ${done ? 'affordable' : ''}">
             <div class="upg-icon-box">
               <img src="${rewardIco}" alt="Reward" />
-              <span class="upg-lv-tag">${pct}%</span>
             </div>
             <div class="upg-info">
               <div class="upg-head">
@@ -533,23 +562,25 @@ export class AppController {
       return `
         <div class="collector-tile ${tileClass}">
           <div class="tile-ribbon">${unlocked ? mc.name : `TIER ${mc.id + 1}`}</div>
-          <button style="border:none;background:none;padding:0;cursor:pointer;" data-inspect-class="${mc.id}" ${unlocked ? '' : 'disabled'}>
-            <div class="tile-art-wrap">
-              <img class="tile-art-lg" src="./assets/mechas/portrait_${mc.id}_${mc.key}.png" alt="${mc.name}" />
-              ${unlocked ? '' : '<img class="tile-lock-badge" src="./assets/ui/icon_lock.png" alt="Locked" />'}
-            </div>
-          </button>
-          <div class="tile-stat-chip">${unlocked ? `${launches} LAUNCHED` : `NEED ${mc.unlockLaunches}`}</div>
-          <button class="buy-btn ${isSelected ? 'green' : 'blue'} tile-buy-btn" data-select-class="${mc.id}" ${unlocked && !isSelected ? '' : 'disabled'}>
-            <span>${!unlocked ? 'LOCKED' : isSelected ? 'ACTIVE' : `BUILD · ${formatNumber(mc.basePayout)}`}</span>
-          </button>
+          <div class="tile-body">
+            <button style="border:none;background:none;padding:0;cursor:pointer;" data-inspect-class="${mc.id}" ${unlocked ? '' : 'disabled'}>
+              <div class="tile-art-wrap">
+                <img class="tile-art-lg" src="./assets/mechas/portrait_${mc.id}_${mc.key}.png" alt="${mc.name}" />
+                ${unlocked ? '' : '<img class="tile-lock-badge" src="./assets/ui/icon_lock.png" alt="Locked" />'}
+              </div>
+            </button>
+            <div class="tile-stat-chip">${unlocked ? `${launches} LAUNCHED` : `NEED ${mc.unlockLaunches}`}</div>
+            <button class="buy-btn ${isSelected ? 'green' : 'blue'} tile-buy-btn" data-select-class="${mc.id}" ${unlocked && !isSelected ? '' : 'disabled'}>
+              <span>${!unlocked ? 'LOCKED' : isSelected ? 'ACTIVE' : `BUILD · ${formatNumber(mc.basePayout)}`}</span>
+            </button>
+          </div>
         </div>`;
     }).join('');
 
     this.elDockBody.innerHTML = `
       <div class="dock-toolbar">
-        <span class="dock-summary">MECHA GALLERY · GLOBAL +${globalBonus}%</span>
-        <span class="dock-summary">TAP MECHA TO INSPECT</span>
+        <span class="dock-summary">CODEX BONUS: +${globalBonus}% ALL</span>
+        <span class="dock-summary">TAP MECHA FOR DETAILS</span>
       </div>
       <div class="grid-2">${cards}</div>`;
   }
@@ -568,12 +599,14 @@ export class AppController {
         <h2 class="modal-title">${mc.name}</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      <div style="text-align:center;margin-bottom:8px;">
-        <img src="./assets/mechas/class_${mc.id}_${mc.key}.png" alt="${mc.name}" style="height:190px;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(15,23,42,0.35));" />
-        <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:6px;">${milestones}</div>
+      <div class="modal-inner">
+        <div style="text-align:center;margin-bottom:8px;">
+          <img src="./assets/mechas/class_${mc.id}_${mc.key}.png" alt="${mc.name}" style="height:185px;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(15,23,42,0.35));" />
+          <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:6px;">${milestones}</div>
+        </div>
+        <p class="justified-copy" style="margin-bottom:10px;">${mc.lore}</p>
+        <button id="showcase-deploy" class="btn-primary">BUILD ${mc.name.toUpperCase()} (${formatNumber(mc.basePayout)} BASE)</button>
       </div>
-      <p class="justified-copy" style="margin-bottom:10px;">${mc.lore}</p>
-      <button id="showcase-deploy" class="btn-primary">BUILD ${mc.name.toUpperCase()} (${formatNumber(mc.basePayout)} BASE)</button>
     `);
     document.getElementById('showcase-deploy')!.onclick = () => {
       this.engine.selectMechaClass(mc.id);
@@ -606,45 +639,47 @@ export class AppController {
         <h2 class="modal-title">HANGAR CONSOLE</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      <div class="settings-row">
-        <span>Theme</span>
-        <div class="seg-btns">
-          <button id="set-light" class="seg-btn ${st.theme === 'light' ? 'active' : ''}">Light</button>
-          <button id="set-dark" class="seg-btn ${st.theme === 'dark' ? 'active' : ''}">Dark</button>
+      <div class="modal-inner">
+        <div class="settings-row">
+          <span>Theme</span>
+          <div class="seg-btns">
+            <button id="set-light" class="seg-btn ${st.theme === 'light' ? 'active' : ''}">Light</button>
+            <button id="set-dark" class="seg-btn ${st.theme === 'dark' ? 'active' : ''}">Dark</button>
+          </div>
         </div>
-      </div>
-      <div class="settings-row">
-        <span style="display:flex;align-items:center;gap:6px;"><img src="./assets/ui/icon_sound.png" style="width:22px;height:22px;" alt="" />SFX ${Math.round(st.sfxVolume * 100)}%</span>
-        <input id="set-sfx" type="range" min="0" max="100" value="${Math.round(st.sfxVolume * 100)}" />
-      </div>
-      <div class="settings-row">
-        <span style="display:flex;align-items:center;gap:6px;"><img src="./assets/ui/icon_sound.png" style="width:22px;height:22px;" alt="" />Bay ${Math.round(st.ambienceVolume * 100)}%</span>
-        <input id="set-amb" type="range" min="0" max="100" value="${Math.round(st.ambienceVolume * 100)}" />
-      </div>
-      <div class="settings-row">
-        <span>Audio / Haptics</span>
-        <div class="seg-btns">
-          <button id="set-mute" class="seg-btn ${st.muted ? 'active' : ''}">${st.muted ? 'MUTED' : 'ON'}</button>
-          <button id="set-haptics" class="seg-btn ${st.haptics ? 'active' : ''}">VIB: ${st.haptics ? 'ON' : 'OFF'}</button>
+        <div class="settings-row">
+          <span style="display:flex;align-items:center;gap:6px;"><img src="./assets/ui/icon_sound.png" style="width:22px;height:22px;" alt="" />SFX ${Math.round(st.sfxVolume * 100)}%</span>
+          <input id="set-sfx" type="range" min="0" max="100" value="${Math.round(st.sfxVolume * 100)}" />
         </div>
-      </div>
-      <div class="settings-row">
-        <span>Battery Saver</span>
-        <button id="set-battery" class="seg-btn ${st.batterySaver ? 'active' : ''}">${st.batterySaver ? 'ON' : 'OFF'}</button>
-      </div>
-      <div style="margin-top:10px;">
-        <button id="set-remove-ads" class="btn-primary" ${removeAds ? 'disabled' : ''}>
-          ${removeAds ? '✓ VIP REMOVE ADS ACTIVE' : 'REMOVE ADS VIP · $4.99'}
-        </button>
-      </div>
-      <div class="modal-btn-row">
-        <button id="set-restore" class="btn-secondary">Restore</button>
-        <button id="set-about" class="btn-secondary">About F7</button>
-        <button id="set-rate" class="btn-secondary">Rate ★</button>
-        <button id="set-share" class="btn-secondary">Share</button>
-      </div>
-      <div style="margin-top:8px;">
-        <button id="set-reset" class="btn-secondary" style="color:#dc2626;">Reset Save</button>
+        <div class="settings-row">
+          <span style="display:flex;align-items:center;gap:6px;"><img src="./assets/ui/icon_sound.png" style="width:22px;height:22px;" alt="" />Bay ${Math.round(st.ambienceVolume * 100)}%</span>
+          <input id="set-amb" type="range" min="0" max="100" value="${Math.round(st.ambienceVolume * 100)}" />
+        </div>
+        <div class="settings-row">
+          <span>Audio &amp; Haptics</span>
+          <div class="seg-btns">
+            <button id="set-mute" class="seg-btn ${st.muted ? 'active' : ''}">${st.muted ? 'MUTED' : 'ON'}</button>
+            <button id="set-haptics" class="seg-btn ${st.haptics ? 'active' : ''}">VIB ${st.haptics ? 'ON' : 'OFF'}</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <span>Battery Saver</span>
+          <button id="set-battery" class="seg-btn ${st.batterySaver ? 'active' : ''}">${st.batterySaver ? 'ON' : 'OFF'}</button>
+        </div>
+        <div style="margin-top:12px;">
+          <button id="set-remove-ads" class="btn-primary" ${removeAds ? 'disabled' : ''}>
+            ${removeAds ? '✓ VIP REMOVE ADS ACTIVE' : 'REMOVE ADS VIP · $4.99'}
+          </button>
+        </div>
+        <div class="modal-btn-row">
+          <button id="set-restore" class="btn-secondary">Restore</button>
+          <button id="set-about" class="btn-secondary">About F7</button>
+          <button id="set-rate" class="btn-secondary">Rate ★</button>
+          <button id="set-share" class="btn-secondary">Share</button>
+        </div>
+        <div style="margin-top:8px;">
+          <button id="set-reset" class="btn-secondary" style="color:#dc2626;">Reset Save</button>
+        </div>
       </div>
     `);
 
@@ -724,25 +759,24 @@ export class AppController {
   private openAboutModal(): void {
     this.openModal(`
       <div class="modal-header">
-        <h2 class="modal-title">About Mecha Forge</h2>
+        <h2 class="modal-title">ABOUT F7 DEVELOPER</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;background:#07060C;padding:12px;border-radius:12px;">
-        <img src="./assets/brand/f7_mark.svg" alt="F7 Developer" style="width:44px;height:44px;" />
-        <div>
-          <div style="font-family:'Rajdhani',sans-serif;font-weight:700;font-size:18px;color:#FFFFFF;">F7 DEVELOPER</div>
-          <div style="font-size:11px;color:#94A3B8;">Mecha Forge: Hangar Idle · v1.0.0</div>
+      <div class="modal-inner">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;background:#07060C;padding:12px;border-radius:12px;border:2px solid #334155;">
+          <img src="./assets/brand/f7_mark.svg" alt="F7 Developer" style="width:44px;height:44px;" />
+          <div>
+            <div style="font-family:'Russo One',sans-serif;font-size:17px;color:#FFFFFF;">F7 DEVELOPER</div>
+            <div style="font-size:12px;color:#94A3B8;">Mecha Forge: Hangar Idle · v1.0.0</div>
+          </div>
         </div>
-      </div>
-      <p class="justified-copy">
-        Mecha Forge: Hangar Idle is a high-craft 2D portrait idle simulation crafted by F7 Developer. Command automated welding gantries, deploy hovering cargo drones, overclock your reactor conduits, and launch six distinct industrial mecha classes into orbit.
-      </p>
-      <p class="justified-copy">
-        Designed with clean mechanical acoustics, fair milestone progression with zero pay-to-win gambling mechanics, full offline shift support, and reliable dual-slot save protection for smooth 60 FPS play across Android devices.
-      </p>
-      <div class="modal-btn-row">
-        <button id="about-rate" class="btn-primary">Rate on Google Play</button>
-        <button id="about-back" class="btn-secondary">Back to Settings</button>
+        <p class="justified-copy">
+          Mecha Forge: Hangar Idle is a 2D portrait idle simulation crafted by F7 Developer. Command automated welding gantries, deploy cargo drones, overclock your reactor conduits, and launch six distinct industrial mecha classes into orbit.
+        </p>
+        <div class="modal-btn-row">
+          <button id="about-rate" class="btn-primary">Rate ★</button>
+          <button id="about-back" class="btn-secondary">Back</button>
+        </div>
       </div>
     `);
     document.getElementById('about-rate')!.onclick = () => void f7Bridge.rateApp();
@@ -756,40 +790,42 @@ export class AppController {
         <h2 class="modal-title">BOOSTS &amp; VIP STORE</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      <div class="hero-offer-card">
-        <img class="hero-offer-ico" src="./assets/ui/icon_shield_noads.png" alt="VIP" />
-        <div>
-          <div class="upg-name" style="color:#0f172a;">REMOVE ADS VIP</div>
-          <div class="dock-summary" style="color:#475569;">Zero Banner &amp; Break Ads</div>
+      <div class="modal-inner">
+        <div class="hero-offer-card">
+          <img class="hero-offer-ico" src="./assets/ui/icon_shield_noads.png" alt="VIP" />
+          <div>
+            <div class="upg-name" style="color:#0f172a;">REMOVE ADS VIP</div>
+            <div class="dock-summary" style="color:#475569;">No Banners or Breaks</div>
+          </div>
+          <button id="shop-buy-noads" class="buy-btn" ${owned ? 'disabled' : ''}>
+            <span>${owned ? 'OWNED' : '$4.99'}</span>
+            <span class="buy-sub">FOREVER</span>
+          </button>
         </div>
-        <button id="shop-buy-noads" class="buy-btn" ${owned ? 'disabled' : ''}>
-          <span>${owned ? 'OWNED' : '$4.99'}</span>
-          <span class="buy-sub">FOREVER</span>
-        </button>
-      </div>
-      <div class="hero-offer-card blue-card">
-        <img class="hero-offer-ico" src="./assets/ui/icon_shop.png" alt="Boost" />
-        <div>
-          <div class="upg-name">2x WELD BOOST</div>
-          <div class="dock-summary">All Speed 2x · 10 Min</div>
+        <div class="hero-offer-card blue-card">
+          <img class="hero-offer-ico" src="./assets/ui/icon_shop.png" alt="Boost" />
+          <div>
+            <div class="upg-name">2x WELD BOOST</div>
+            <div class="dock-summary">2x All Speed · 10 Min</div>
+          </div>
+          <button id="shop-ad-boost" class="buy-btn blue">
+            <span>FREE</span>
+            <span class="buy-sub">AD 2x</span>
+          </button>
         </div>
-        <button id="shop-ad-boost" class="buy-btn blue">
-          <span>FREE</span>
-          <span class="buy-sub">AD 2x</span>
-        </button>
-      </div>
-      <div class="hero-offer-card blue-card">
-        <img class="hero-offer-ico" src="./assets/ui/icon_rocket.png" alt="Launch" />
-        <div>
-          <div class="upg-name">INSTANT LAUNCH</div>
-          <div class="dock-summary">Skip straight to 100%</div>
+        <div class="hero-offer-card blue-card">
+          <img class="hero-offer-ico" src="./assets/ui/icon_rocket.png" alt="Launch" />
+          <div>
+            <div class="upg-name">INSTANT LAUNCH</div>
+            <div class="dock-summary">Finish Mecha to 100%</div>
+          </div>
+          <button id="shop-ad-launch" class="buy-btn green">
+            <span>LAUNCH</span>
+            <span class="buy-sub">AD</span>
+          </button>
         </div>
-        <button id="shop-ad-launch" class="buy-btn green">
-          <span>LAUNCH</span>
-          <span class="buy-sub">AD</span>
-        </button>
+        <button id="shop-restore" class="btn-secondary">Restore Purchase</button>
       </div>
-      <button id="shop-restore" class="btn-secondary">Restore Purchase</button>
     `);
 
     document.getElementById('shop-buy-noads')!.onclick = async () => {
@@ -842,11 +878,24 @@ export class AppController {
     const cells = DAILY_REWARDS.map((r, idx) => {
       const isCurrent = idx === curIdx && canClaim;
       const isPast = idx < curIdx;
+      if (idx === 6) {
+        return `
+          <div class="daily-tile day7 ${isCurrent ? 'current' : ''} ${isPast ? 'claimed' : ''}">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img class="daily-ico" style="margin:0;" src="${iconFor(r.type)}" alt="${r.label}" />
+              <div style="text-align:left;">
+                <div style="font-family:'Russo One',sans-serif;font-size:14px;color:#fef08a;">DAY 7 MEGA CRATE</div>
+                <div style="font-family:'Chakra Petch',sans-serif;font-weight:800;font-size:13px;color:#ffffff;">${r.label}</div>
+              </div>
+            </div>
+            <div class="tile-stat-chip" style="background:rgba(255,255,255,0.2);color:#ffffff;">GRAND</div>
+          </div>`;
+      }
       return `
-        <div class="daily-tile ${idx === 6 ? 'day7' : ''} ${isCurrent ? 'current' : ''} ${isPast ? 'claimed' : ''}">
-          <div class="tile-ribbon" style="font-size:11px;padding-bottom:2px;">DAY ${r.day}</div>
+        <div class="daily-tile ${isCurrent ? 'current' : ''} ${isPast ? 'claimed' : ''}">
+          <div class="tile-ribbon" style="${isCurrent ? 'background:linear-gradient(180deg,#f97316,#c2410c);' : ''}">DAY ${r.day}</div>
           <img class="daily-ico" src="${iconFor(r.type)}" alt="${r.label}" />
-          <div style="font-family:'Russo One',sans-serif;font-size:12px;">${r.label}</div>
+          <div class="daily-lbl">${r.label}</div>
         </div>`;
     }).join('');
 
@@ -855,10 +904,12 @@ export class AppController {
         <h2 class="modal-title">7-DAY SUPPLY DROP</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      <div class="daily-grid">${cells}</div>
-      <button id="btn-claim-daily" class="btn-primary" ${canClaim ? '' : 'disabled'}>
-        ${canClaim ? `CLAIM DAY ${DAILY_REWARDS[curIdx].day}!` : 'CLAIMED TODAY'}
-      </button>
+      <div class="modal-inner">
+        <div class="daily-grid">${cells}</div>
+        <button id="btn-claim-daily" class="btn-primary" ${canClaim ? '' : 'disabled'}>
+          ${canClaim ? `CLAIM DAY ${DAILY_REWARDS[curIdx].day}!` : 'CLAIMED TODAY'}
+        </button>
+      </div>
     `);
 
     document.getElementById('btn-claim-daily')!.onclick = () => {
@@ -877,11 +928,13 @@ export class AppController {
       return `
         <div class="collector-tile ${tileClass}">
           <div class="tile-ribbon">${a.name}</div>
-          <img class="tile-icon-md" src="./assets/ui/icon_trophy.png" alt="Trophy" />
-          <div class="tile-stat-chip">${prog} / ${a.target}</div>
-          <button class="buy-btn ${claimed ? '' : 'green'} tile-buy-btn" data-ach="${a.id}" ${ready ? '' : 'disabled'}>
-            <span>${claimed ? 'DONE' : `+${a.rewardBlueprints} BP`}</span>
-          </button>
+          <div class="tile-body">
+            <img class="tile-icon-md" src="./assets/ui/icon_trophy.png" alt="Trophy" />
+            <div class="tile-stat-chip">${prog} / ${a.target}</div>
+            <button class="buy-btn ${claimed ? '' : 'green'} tile-buy-btn" data-ach="${a.id}" ${ready ? '' : 'disabled'}>
+              <span>${claimed ? 'DONE' : `+${a.rewardBlueprints} BP`}</span>
+            </button>
+          </div>
         </div>`;
     }).join('');
 
@@ -890,7 +943,9 @@ export class AppController {
         <h2 class="modal-title">TROPHY HALL</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      <div class="grid-2">${items}</div>
+      <div class="modal-inner">
+        <div class="grid-2">${items}</div>
+      </div>
     `);
 
     this.elModalCard.querySelectorAll<HTMLButtonElement>('button[data-ach]').forEach((b) => {
@@ -910,14 +965,15 @@ export class AppController {
         <h2 class="modal-title">${pop.title}</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      <div style="text-align:center;margin-bottom:8px;">
-        <img src="./assets/ui/icon_crate.png" alt="Supply Crate" style="width:68px;height:68px;" />
-        <div style="font-family:'Rajdhani',sans-serif;font-weight:700;font-size:20px;color:var(--accent-orange);">${pop.baseValueLabel}</div>
-      </div>
-      <p class="justified-copy">${pop.description}</p>
-      <div class="modal-btn-row">
-        <button id="airdrop-claim-1x" class="btn-secondary">Claim 1x</button>
-        <button id="airdrop-claim-2x" class="btn-primary">Watch Ad · 2x Reward!</button>
+      <div class="modal-inner">
+        <div style="text-align:center;margin-bottom:10px;">
+          <img src="./assets/ui/icon_crate.png" alt="Supply Crate" style="width:74px;height:74px;" />
+          <div style="font-family:'Russo One',sans-serif;font-size:20px;color:var(--accent-orange);margin-top:4px;">${pop.baseValueLabel}</div>
+        </div>
+        <div class="modal-btn-row">
+          <button id="airdrop-claim-1x" class="btn-secondary">Claim 1x</button>
+          <button id="airdrop-claim-2x" class="btn-primary">Ad · 2x Reward!</button>
+        </div>
       </div>
     `);
     this.elModalCard.querySelector('.modal-close')!.addEventListener('click', () => {
@@ -939,19 +995,19 @@ export class AppController {
     if (!rep) return;
     this.openModal(`
       <div class="modal-header">
-        <h2 class="modal-title">Night Shift Complete!</h2>
+        <h2 class="modal-title">NIGHT SHIFT COMPLETE!</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      <p class="justified-copy">
-        While you were away for <strong>${formatDuration(rep.cappedSec)}</strong>, your autonomous welding arms and cargo drones kept Bay 07 operating smoothly${rep.mechsLaunched > 0 ? ` and launched ${rep.mechsLaunched} mecha(s)` : ''}.
-      </p>
-      <div style="text-align:center;padding:10px;background:var(--bg-card);border:1.5px solid var(--border);border-radius:12px;margin-bottom:12px;">
-        <img src="./assets/ui/icon_alloy.png" alt="Alloy" style="width:42px;height:42px;" />
-        <div style="font-family:'Rajdhani',sans-serif;font-weight:700;font-size:26px;color:var(--accent-orange);">+${formatNumber(rep.alloyEarned)} Alloy</div>
-      </div>
-      <div class="modal-btn-row">
-        <button id="off-claim-1x" class="btn-secondary">Collect</button>
-        <button id="off-claim-2x" class="btn-primary">Watch Ad · 2x Alloy!</button>
+      <div class="modal-inner">
+        <div style="text-align:center;padding:12px;background:var(--bg-surface-alt);border:2px solid var(--border-subtle);border-radius:14px;margin-bottom:12px;">
+          <img src="./assets/ui/icon_alloy.png" alt="Alloy" style="width:52px;height:52px;" />
+          <div style="font-family:'Russo One',sans-serif;font-size:26px;color:var(--accent-orange);">+${formatNumber(rep.alloyEarned)} Alloy</div>
+          <div class="dock-summary">Away ${formatDuration(rep.cappedSec)}${rep.mechsLaunched > 0 ? ` · ${rep.mechsLaunched} Launched` : ''}</div>
+        </div>
+        <div class="modal-btn-row">
+          <button id="off-claim-1x" class="btn-secondary">Collect</button>
+          <button id="off-claim-2x" class="btn-primary">Ad · 2x Alloy!</button>
+        </div>
       </div>
     `);
     this.elModalCard.querySelector('.modal-close')!.addEventListener('click', () => {
@@ -973,15 +1029,19 @@ export class AppController {
     if (bp <= 0) return;
     this.openModal(`
       <div class="modal-header">
-        <h2 class="modal-title">Confirm Orbital Prestige</h2>
+        <h2 class="modal-title">ORBITAL PRESTIGE</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      <p class="justified-copy">
-        Rebooting Hangar Bay 07 resets your current Alloy and bay upgrade levels in exchange for <strong>+${bp} Orbital Blueprints</strong>. Your Blueprints, Tech Tree upgrades, Specialist Engineer Bots, Mecha Codex bonuses, and Achievements are kept permanently!
-      </p>
-      <div class="modal-btn-row">
-        <button id="prest-cancel" class="btn-secondary">Not Yet</button>
-        <button id="prest-go" class="btn-primary btn-blue">Claim +${bp} Blueprints</button>
+      <div class="modal-inner">
+        <div style="text-align:center;margin-bottom:10px;">
+          <img src="./assets/ui/icon_blueprint.png" alt="BP" style="width:64px;height:64px;" />
+          <div style="font-family:'Russo One',sans-serif;font-size:24px;color:var(--accent-blue);">+${bp} BLUEPRINTS</div>
+          <div class="dock-summary">Resets Alloy &amp; Bay · Keeps Tech, Bots &amp; Codex!</div>
+        </div>
+        <div class="modal-btn-row">
+          <button id="prest-cancel" class="btn-secondary">Cancel</button>
+          <button id="prest-go" class="btn-primary btn-blue">PRESTIGE!</button>
+        </div>
       </div>
     `);
     document.getElementById('prest-cancel')!.onclick = () => this.closeModal();
