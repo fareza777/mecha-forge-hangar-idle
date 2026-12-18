@@ -167,40 +167,37 @@ export class MechaForgeEngine {
   public getCurrentLiveObjective(): { text: string; urgent: boolean } {
     const s = this.state;
     if (s.launchPhase === 'ready_ignite') {
-      return { text: 'TAP "IGNITE LAUNCH!" FOR +25% BONUS!', urgent: true };
+      return { text: '100% READY! TAP RED "IGNITE LAUNCH!" BUTTON!', urgent: true };
     }
     if (s.overheatTimer > 0) {
-      return { text: 'OVERHEATED! COOLING — USE VENT NEXT!', urgent: true };
+      return { text: 'OVERHEATED! WAIT 2s — NEXT TIME TAP "VENT!"', urgent: true };
     }
     if (this.airdrop.active) {
-      return { text: 'SUPPLY DRONE! TAP GOLDEN CRATE!', urgent: true };
+      return { text: 'TAP THE FLYING GOLDEN DRONE FOR BONUS!', urgent: true };
     }
     if (this.hotspot.active && s.launchPhase === 'assembling') {
-      return { text: 'HOTSPOT! TAP TARGET FOR +10% BURST!', urgent: true };
+      return { text: 'TAP THE GLOWING CIRCLE ON MECHA (+10%)!', urgent: true };
     }
     if (s.rushTimer > 0) {
       return {
-        text: `RUSH: ${s.rushTimer.toFixed(1)}s LEFT FOR ${this.getRushPayoutMultiplier().toFixed(1)}x PAYOUT!`,
+        text: `TAP FAST! ${s.rushTimer.toFixed(1)}s LEFT FOR ${this.getRushPayoutMultiplier().toFixed(1)}x COINS!`,
         urgent: true,
       };
     }
+    if (s.totalTaps < 5) {
+      return { text: `TAP THE MECHA TO BUILD IT! (${s.totalTaps}/5 TAPS)`, urgent: true };
+    }
     if (this.isInSweetSpot()) {
-      return { text: `SWEET SPOT (${this.getComboMultiplier()}x)! TAP VENT BEFORE 100%!`, urgent: true };
+      return { text: `5x SWEET SPOT! KEEP TAPPING · HIT "VENT!" BEFORE 100%`, urgent: true };
     }
     for (const def of UPGRADES) {
       const lv = s.upgrades[def.id];
       const cost = getUpgradeCost(def, lv);
       if (s.alloy >= cost) {
-        if (lv === 9 || lv === 24 || lv === 49) {
-          return { text: `MILESTONE! UPGRADE ${def.name.toUpperCase()} NOW!`, urgent: true };
-        }
-        return { text: `UPGRADE READY: BUY ${def.name.toUpperCase()} BELOW!`, urgent: false };
+        return { text: `TAP "BUY" ON ${def.name.toUpperCase()} BELOW TO AUTO-BUILD!`, urgent: true };
       }
     }
-    if (s.totalLaunches === 0) {
-      return { text: 'TAP MECHA TO WELD · HIT 5x SWEET SPOT!', urgent: false };
-    }
-    return { text: 'HOLD 65-94% SWEET SPOT OR START RUSH!', urgent: false };
+    return { text: 'TAP MECHA TO BUILD FASTER -> LAUNCH AT 100% FOR COINS!', urgent: false };
   }
 
   public getCodexGlobalMultiplier(): number {
@@ -275,7 +272,7 @@ export class MechaForgeEngine {
   }
 
   public getTapWorkPower(): number {
-    let baseTap = 2.0;
+    let baseTap = 4.2;
     for (const def of UPGRADES) {
       const lv = this.state.upgrades[def.id];
       if (lv > 0 && def.baseTapPower > 0) {
@@ -671,6 +668,9 @@ export class MechaForgeEngine {
     }
 
     const workGain = this.getTapWorkPower() * (inSweet ? 1.25 : 1);
+    const req = this.getCurrentWorkRequired();
+    const pctGain = (workGain / req) * 100;
+    const pctStr = pctGain >= 1 ? `+${Math.round(pctGain)}%` : `+${pctGain.toFixed(1)}%`;
     this.addWork(workGain);
 
     // Immediate alloy scrap bonus on tap (2x inside Sweet Spot!)
@@ -687,10 +687,10 @@ export class MechaForgeEngine {
       y: canvasY,
       amount: scrapAlloy,
       text: inSweet
-        ? `CRIT +${formatNumber(workGain)} (${combo}x)`
+        ? `CRIT ${pctStr} (${combo}x)`
         : combo >= 2
-        ? `+${formatNumber(workGain)} (${combo}x)`
-        : `+${formatNumber(workGain)}`,
+        ? `${pctStr} (${combo}x)`
+        : pctStr,
       color: inSweet ? '#FACC15' : combo >= 2 ? '#38BDF8' : '#FFFFFF',
     });
     this.notifyUI();

@@ -16,7 +16,7 @@ export const MECHA_CLASSES: MechaClassDef[] = [
     key: 'scout',
     name: 'Scout MK-I',
     subtitle: 'Light Industrial Recon Frame',
-    workRequired: 240,
+    workRequired: 120,
     basePayout: 160,
     unlockLaunches: 0,
     accentColor: '#F97316',

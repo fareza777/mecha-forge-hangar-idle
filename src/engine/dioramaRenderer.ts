@@ -127,9 +127,21 @@ export class HangarDioramaRenderer {
     if (ev.type === 'tap') {
       const x = ev.x ?? this.mechaCenterX;
       const y = ev.y ?? this.mechaFootY - this.mechaDrawH * 0.5;
-      this.mechaSquash = 0.11;
+      this.mechaSquash = 0.14;
       const combo = this.engine.getComboMultiplier();
-      this.spawnSparks(x, y, combo >= 3 ? 12 : 7, combo >= 4 ? '#F59E0B' : '#38BDF8');
+      this.spawnSparks(x, y, combo >= 3 ? 14 : 9, combo >= 4 ? '#F59E0B' : '#38BDF8');
+      // Crisp expanding touch ripple ring so every single tap feels unmistakably registered!
+      this.particles.push({
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        life: 0.28,
+        maxLife: 0.28,
+        size: 10,
+        color: combo >= 4 ? '#FACC15' : '#38BDF8',
+        kind: 'ring',
+      });
       if (ev.text) {
         this.labels.push({
           x: x + (Math.random() - 0.5) * 24,
@@ -496,23 +508,31 @@ export class HangarDioramaRenderer {
       this.drawHotspotTarget(ctx);
     }
 
-    // 13b. Subtle, non-intrusive pulsing crosshair ring on first tap only (NEVER covers mecha art!)
-    if (this.engine.state.totalTaps === 0 && phase === 'assembling' && !this.engine.hotspot.active) {
-      const pulse = 1 + 0.12 * Math.sin(this.time * 6);
+    // 13b. Clean pulsing TAP target near mecha feet until player lands 5 taps (never covers mecha face/torso!)
+    if (this.engine.state.totalTaps < 5 && phase === 'assembling' && !this.engine.hotspot.active) {
+      const pulse = 1 + 0.12 * Math.sin(this.time * 7);
       const px = this.mechaCenterX;
-      const py = this.mechaFootY - this.mechaDrawH * 0.48;
+      const py = this.mechaFootY - 34;
       ctx.save();
       ctx.translate(px, py);
-      ctx.strokeStyle = 'rgba(249, 115, 22, 0.85)';
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.9)';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, 0, 26 * pulse, 0, Math.PI * 2);
+      ctx.arc(0, -44, 24 * pulse, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
-      ctx.lineWidth = 2;
+
+      ctx.fillStyle = '#EA580C';
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, 0, 15 * pulse, 0, Math.PI * 2);
+      ctx.roundRect(-64, -14, 128, 28, 14);
+      ctx.fill();
       ctx.stroke();
+      ctx.font = '800 13px "Russo One", "Chakra Petch", sans-serif';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TAP MECHA!', 0, 1);
       ctx.restore();
     }
 
@@ -921,6 +941,8 @@ export class HangarDioramaRenderer {
       p.y += p.vy * dt;
       if (p.kind === 'spark') {
         p.vy += 420 * dt; // crisp gravity arc
+      } else if (p.kind === 'ring') {
+        p.size += 125 * dt;
       } else {
         p.size += 20 * dt;
       }
@@ -953,15 +975,24 @@ export class HangarDioramaRenderer {
   }
 
   private drawParticlesAndLabels(ctx: CanvasRenderingContext2D): void {
-    // Steam & Sparks
+    // Steam, Sparks & Tap Shockwave Rings
     for (const p of this.particles) {
       const a = Math.max(0, Math.min(1, p.life / p.maxLife));
       ctx.save();
-      ctx.globalAlpha = p.kind === 'steam' ? a * 0.55 : a;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
+      if (p.kind === 'ring') {
+        ctx.globalAlpha = a * 0.9;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.globalAlpha = p.kind === 'steam' ? a * 0.55 : a;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 

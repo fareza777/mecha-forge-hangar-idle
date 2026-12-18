@@ -48,6 +48,9 @@ export class AppController {
   private elRushTimerTxt = document.getElementById('rush-timer-txt')!;
   private elBtnStartRush = document.getElementById('btn-start-rush')!;
   private elBtnIgnite = document.getElementById('btn-ignite-launch')!;
+  private elBtnAdBoost = document.getElementById('btn-ad-boost')!;
+  private elBtnAdLaunch = document.getElementById('btn-ad-launch')!;
+  private elBpPill = document.getElementById('hud-bp-pill')!;
   private elActiveBuffs = document.getElementById('active-buffs')!;
   private elBotSkills = document.getElementById('bot-skills-rail')!;
   private elDockBody = document.getElementById('dock-body')!;
@@ -243,8 +246,10 @@ export class AppController {
     const pct = Math.round(this.engine.getProgressRatio() * 100);
     const stageIdx = this.engine.getCurrentStageIndex();
 
+    const reqNow = this.engine.getCurrentWorkRequired();
+    const autoPctPerSec = ((this.engine.getPassiveWorkPerSec() / reqNow) * 100).toFixed(1);
     this.elAlloy.textContent = formatNumber(s.alloy);
-    this.elWps.textContent = `${formatRate(this.engine.getPassiveWorkPerSec())}/s`;
+    this.elWps.textContent = `+${autoPctPerSec}%/s`;
     this.elBp.textContent = formatNumber(s.blueprints);
 
     this.elClassName.textContent = s.isPrototypeOrder ? `★ ${mc.name}` : mc.name;
@@ -294,11 +299,33 @@ export class AppController {
       this.elRushTimerTxt.textContent = `${s.rushTimer.toFixed(1)}s`;
     }
     const canAcceptRush =
-      s.launchPhase === 'assembling' && !rushActive && this.engine.getProgressRatio() <= 0.35 && s.totalLaunches >= 1;
+      s.launchPhase === 'assembling' && !rushActive && this.engine.getProgressRatio() <= 0.35 && s.totalLaunches >= 2;
     this.elBtnStartRush.classList.toggle('hidden', !canAcceptRush);
     if (canAcceptRush) {
       const nextMult = Math.min(5.0, 2.5 + s.rushStreak * 0.5).toFixed(1);
       this.elBtnStartRush.textContent = `RUSH ${nextMult}x`;
+    }
+
+    // Progressive HUD Reveal: keep Minute 0 super clean! Show BP & Ad Boost pills after Launch #1
+    const showAdvancedHud = s.totalLaunches >= 1 || s.blueprints > 0;
+    this.elBpPill.classList.toggle('hidden', !showAdvancedHud);
+    this.elBtnAdBoost.classList.toggle('hidden', s.totalLaunches < 1);
+    this.elBtnAdLaunch.classList.toggle('hidden', s.totalLaunches < 1);
+
+    // Auto-advance Live Interactive Onboarding based on real player actions!
+    if (!s.onboardingDone && !this.elOnboarding.classList.contains('hidden')) {
+      if (this.onboardingStep === 0 && s.totalTaps >= 5) {
+        this.onboardingStep = 1;
+        this.renderOnboarding();
+      } else if (this.onboardingStep === 1 && s.totalLaunches >= 1) {
+        this.onboardingStep = 2;
+        this.renderOnboarding();
+      } else if (this.onboardingStep === 2 && s.totalUpgradesBought >= 1) {
+        s.onboardingDone = true;
+        this.engine.saveNow();
+        this.elOnboarding.classList.add('hidden');
+        this.showToast('TUTORIAL COMPLETE! KEEP FORGING!');
+      }
     }
 
     // Manual IGNITE LAUNCH! (+25% Perfect Bonus) Button
@@ -408,9 +435,13 @@ export class AppController {
         </div>`;
     }).join('');
 
+    const req = this.engine.getCurrentWorkRequired();
+    const pctPerSec = ((this.engine.getPassiveWorkPerSec() / req) * 100).toFixed(1);
+    const pctPerTap = ((this.engine.getTapWorkPower() / req) * 100).toFixed(1);
+
     this.elDockBody.innerHTML = `
       <div class="dock-toolbar">
-        <span class="dock-summary">Passive: ${wps}/s · Tap: ${tap} · Launches: ${s.totalLaunches}</span>
+        <span class="dock-summary">Auto: +${pctPerSec}%/s · Tap: +${pctPerTap}%</span>
         <div class="seg-btns">
           <button class="seg-btn ${this.buyAmount === 1 ? 'active' : ''}" data-buy-amt="1">x1</button>
           <button class="seg-btn ${this.buyAmount === 10 ? 'active' : ''}" data-buy-amt="10">x10</button>
@@ -1053,27 +1084,28 @@ export class AppController {
   }
 
   /* =========================================================
-     3-STEP LIVE VISUAL INTERACTIVE ONBOARDING (ZERO TEXT WALL!)
+     3-STEP LIVE REACTIVE INTERACTIVE TUTORIAL (AUTO-ADVANCES AS YOU PLAY!)
      ========================================================= */
   private renderOnboarding(): void {
+    const s = this.engine.state;
     const steps = [
       {
         img: './assets/ui/icon_welder.png',
-        title: 'TAP MECHA TO WELD!',
-        sub: 'Hit 65–94% Heat = 5x CRIT!',
-        cta: 'NEXT →',
-      },
-      {
-        img: './assets/ui/icon_drone.png',
-        title: 'UPGRADE BAY UNITS!',
-        sub: 'Lv.10 / 25 / 50 = 2x–3x SPIKE!',
-        cta: 'NEXT →',
+        title: `1. TAP MECHA (${Math.min(5, s.totalTaps)}/5)`,
+        sub: 'Each tap builds the Mecha!',
+        cta: 'SKIP',
       },
       {
         img: './assets/ui/icon_rocket.png',
-        title: 'IGNITE & BEAT RUSH!',
-        sub: '+25% Perfect · 3x Rush Bonus!',
-        cta: 'PLAY!',
+        title: '2. REACH 100% & LAUNCH!',
+        sub: 'Tap red IGNITE button for Coins!',
+        cta: 'SKIP',
+      },
+      {
+        img: './assets/ui/icon_alloy.png',
+        title: '3. BUY AN UPGRADE BELOW!',
+        sub: 'Auto-builds Mechas for you!',
+        cta: 'GOT IT!',
       },
     ];
     const step = steps[this.onboardingStep];
@@ -1084,29 +1116,21 @@ export class AppController {
     this.elOnboarding.classList.remove('hidden');
     this.elOnboarding.innerHTML = `
       <div class="onb-live-banner">
-        <img class="onb-hero-img" src="${step.img}" alt="Tip" />
+        <img class="onb-hero-img" src="${step.img}" alt="Guide" />
         <div>
           <div class="onb-headline">${step.title}</div>
           <div class="onb-subline">${step.sub}</div>
           <div class="onb-dots">${dots}</div>
         </div>
-        <button id="onb-next" class="buy-btn">${step.cta}</button>
+        <button id="onb-next" class="buy-btn" style="min-width:72px;">${step.cta}</button>
       </div>
     `;
     document.getElementById('onb-next')!.onclick = () => {
       audioEngine.unlock();
       audioEngine.playUiClick();
-      if (this.onboardingStep < 2) {
-        this.onboardingStep++;
-        this.renderOnboarding();
-      } else {
-        this.engine.state.onboardingDone = true;
-        this.engine.saveNow();
-        this.elOnboarding.classList.add('hidden');
-        if (this.engine.canClaimDailyReward()) {
-          this.openDailyModal();
-        }
-      }
+      this.engine.state.onboardingDone = true;
+      this.engine.saveNow();
+      this.elOnboarding.classList.add('hidden');
     };
   }
 
