@@ -138,15 +138,69 @@ export class MechaForgeEngine {
     return 5 + this.getTechLevel('hyper_capacitor');
   }
 
+  public isInSweetSpot(): boolean {
+    return this.state.overheatTimer <= 0 && this.state.comboHeat >= 65 && this.state.comboHeat <= 94;
+  }
+
+  public isOverheated(): boolean {
+    return this.state.overheatTimer > 0;
+  }
+
   public getComboMultiplier(): number {
+    if (this.state.overheatTimer > 0) return 1;
     const heat = this.state.comboHeat;
     const maxM = this.getMaxComboMultiplier();
-    if (heat >= 92) return maxM;
-    if (heat >= 72) return Math.min(maxM, 4);
-    if (heat >= 50) return 3;
-    if (heat >= 28) return 2;
-    if (heat >= 12) return 1.5;
+    if (heat >= 65 && heat <= 94) return maxM; // GOLDEN SWEET SPOT!
+    if (heat > 94) return Math.min(maxM, 4);
+    if (heat >= 44) return 3;
+    if (heat >= 24) return 2;
+    if (heat >= 10) return 1.5;
     return 1;
+  }
+
+  public getRushPayoutMultiplier(): number {
+    if (this.state.rushTimer <= 0) return 1;
+    // Beating the Rush Window grants 2.5x + 0.5x per streak (up to 5x!)
+    return Math.min(5.0, 2.5 + this.state.rushStreak * 0.5);
+  }
+
+  public getCurrentLiveObjective(): { text: string; urgent: boolean } {
+    const s = this.state;
+    if (s.launchPhase === 'ready_ignite') {
+      return { text: 'TAP "IGNITE LAUNCH!" FOR +25% BONUS!', urgent: true };
+    }
+    if (s.overheatTimer > 0) {
+      return { text: 'OVERHEATED! COOLING — USE VENT NEXT!', urgent: true };
+    }
+    if (this.airdrop.active) {
+      return { text: 'SUPPLY DRONE! TAP GOLDEN CRATE!', urgent: true };
+    }
+    if (this.hotspot.active && s.launchPhase === 'assembling') {
+      return { text: 'HOTSPOT! TAP TARGET FOR +10% BURST!', urgent: true };
+    }
+    if (s.rushTimer > 0) {
+      return {
+        text: `RUSH: ${s.rushTimer.toFixed(1)}s LEFT FOR ${this.getRushPayoutMultiplier().toFixed(1)}x PAYOUT!`,
+        urgent: true,
+      };
+    }
+    if (this.isInSweetSpot()) {
+      return { text: `SWEET SPOT (${this.getComboMultiplier()}x)! TAP VENT BEFORE 100%!`, urgent: true };
+    }
+    for (const def of UPGRADES) {
+      const lv = s.upgrades[def.id];
+      const cost = getUpgradeCost(def, lv);
+      if (s.alloy >= cost) {
+        if (lv === 9 || lv === 24 || lv === 49) {
+          return { text: `MILESTONE! UPGRADE ${def.name.toUpperCase()} NOW!`, urgent: true };
+        }
+        return { text: `UPGRADE READY: BUY ${def.name.toUpperCase()} BELOW!`, urgent: false };
+      }
+    }
+    if (s.totalLaunches === 0) {
+      return { text: 'TAP MECHA TO WELD · HIT 5x SWEET SPOT!', urgent: false };
+    }
+    return { text: 'HOLD 65-94% SWEET SPOT OR START RUSH!', urgent: false };
   }
 
   public getCodexGlobalMultiplier(): number {
@@ -235,8 +289,10 @@ export class MechaForgeEngine {
   public getCurrentMechaPayout(): number {
     const base = this.getCurrentMechaDef().basePayout;
     const proto = this.state.isPrototypeOrder ? 3.0 : 1.0;
+    const rush = this.state.rushTimer > 0 ? this.getRushPayoutMultiplier() : 1.0;
     const doubleSkill = this.state.doubleLaunchArmed ? 2.0 : 1.0;
-    return Math.round(base * this.getGlobalPayoutMultiplier() * proto * doubleSkill);
+    const perfect = this.state.perfectLaunchBonus ? 1.25 : 1.0;
+    return Math.round(base * this.getGlobalPayoutMultiplier() * proto * rush * doubleSkill * perfect);
   }
 
   public getPrestigeBlueprintsReady(): number {
@@ -270,6 +326,20 @@ export class MechaForgeEngine {
     // Decrement timers
     if (this.state.adBoostTimer > 0) this.state.adBoostTimer = Math.max(0, this.state.adBoostTimer - dt);
     if (this.state.frenzyTimer > 0) this.state.frenzyTimer = Math.max(0, this.state.frenzyTimer - dt);
+    if (this.state.overheatTimer > 0) {
+      this.state.overheatTimer = Math.max(0, this.state.overheatTimer - dt);
+      this.state.comboHeat = Math.max(0, this.state.comboHeat - 45 * dt);
+    }
+
+    // Rush Order countdown (only ticks during active assembly!)
+    if (this.state.launchPhase === 'assembling' && this.state.rushTimer > 0) {
+      this.state.rushTimer = Math.max(0, this.state.rushTimer - dt);
+      if (this.state.rushTimer <= 0) {
+        this.state.rushStreak = 0;
+        this.emitVisual({ type: 'toast', text: 'Rush Window Missed — Standard Payout Active' });
+        this.notifyUI();
+      }
+    }
 
     for (const id of ['sparky', 'magneto', 'vulcan'] as BotId[]) {
       if (this.state.botCooldowns[id] > 0) {
@@ -342,8 +412,28 @@ export class MechaForgeEngine {
     }
 
     if (this.state.currentWork >= req) {
-      this.beginLaunchSequence();
+      this.enterReadyIgnitePhase();
     }
+  }
+
+  private enterReadyIgnitePhase(): void {
+    this.state.launchPhase = 'ready_ignite';
+    this.state.launchPhaseTimer = 3.5; // Auto-launches cleanly after 3.5s if idle, or player taps IGNITE for +25%!
+    this.state.perfectLaunchBonus = false;
+    this.hotspot.active = false;
+    audioEngine.playHydraulicClank();
+    this.onHaptic?.('medium');
+    this.emitVisual({ type: 'toast', text: '100% ASSEMBLED! TAP IGNITE FOR +25% BONUS!' });
+    this.notifyUI();
+  }
+
+  /** Player taps the big physical red-gold IGNITE LAUNCH! cockpit button for +25% bonus! */
+  public triggerManualIgnite(): boolean {
+    if (this.state.launchPhase !== 'ready_ignite') return false;
+    this.state.perfectLaunchBonus = true;
+    this.beginLaunchSequence();
+    this.emitVisual({ type: 'toast', text: 'PERFECT IGNITION! +25% LAUNCH BONUS!' });
+    return true;
   }
 
   private beginLaunchSequence(): void {
@@ -351,16 +441,23 @@ export class MechaForgeEngine {
     const speedUp = 1 - this.getTechLevel('quick_drop') * 0.15;
     this.state.launchPhaseTimer = 0.85 * speedUp;
     this.hotspot.active = false;
+
+    const beatRush = this.state.rushTimer > 0;
     this.state.pendingPayout = this.getCurrentMechaPayout();
 
-    const bpBase = this.state.isPrototypeOrder ? 2 + Math.floor(this.state.currentClassId * 0.8) : 0;
+    let bpBase = this.state.isPrototypeOrder ? 2 + Math.floor(this.state.currentClassId * 0.8) : 0;
+    if (beatRush) {
+      this.state.rushStreak = Math.min(5, this.state.rushStreak + 1);
+      bpBase += 1 + Math.floor(this.state.rushStreak / 2);
+      this.state.rushTimer = 0;
+    }
     const bpMult = 1 + this.getTechLevel('bp_refinery') * 0.25;
     this.state.pendingBlueprints = Math.round(bpBase * bpMult);
 
     audioEngine.playBlastDoorsOpen();
     this.emitVisual({
       type: 'launch_start',
-      isGold: this.state.isPrototypeOrder,
+      isGold: this.state.isPrototypeOrder || beatRush,
     });
     this.notifyUI();
   }
@@ -370,7 +467,11 @@ export class MechaForgeEngine {
     this.state.launchPhaseTimer -= dt;
     if (this.state.launchPhaseTimer > 0) return;
 
-    if (this.state.launchPhase === 'doors_opening') {
+    if (this.state.launchPhase === 'ready_ignite') {
+      // Idle auto-launch fallback so AFK players never stall!
+      this.state.perfectLaunchBonus = false;
+      this.beginLaunchSequence();
+    } else if (this.state.launchPhase === 'doors_opening') {
       this.state.launchPhase = 'igniting';
       this.state.launchPhaseTimer = 0.72 * speedUp;
       audioEngine.playThrusterLaunch();
@@ -456,9 +557,57 @@ export class MechaForgeEngine {
 
   private prepareNextMechaOrder(): void {
     this.state.currentWork = 0;
+    this.state.perfectLaunchBonus = false;
     this.state.currentClassId = Math.min(this.getHighestUnlockedClassId(), this.state.selectedClassId);
     const protoEvery = Math.max(3, 5 - this.getTechLevel('proto_priority'));
     this.state.isPrototypeOrder = (this.state.totalLaunches + 1) % protoEvery === 0;
+    // Automatically start a thrilling Rush Challenge on every Gold Prototype Order (after launch #2)
+    if (this.state.isPrototypeOrder && this.state.totalLaunches >= 2) {
+      this.state.rushMaxTime = 42;
+      this.state.rushTimer = 42;
+    } else {
+      this.state.rushTimer = 0;
+    }
+  }
+
+  /** Player can voluntarily accept a high-stakes Timed Rush Challenge on any early frame (<30%)! */
+  public startManualRushChallenge(): boolean {
+    if (this.state.launchPhase !== 'assembling') return false;
+    if (this.state.rushTimer > 0) return false;
+    if (this.getProgressRatio() > 0.35) {
+      this.emitVisual({ type: 'toast', text: 'Rush Challenge can only be started before 35%!' });
+      return false;
+    }
+    this.state.rushMaxTime = 38;
+    this.state.rushTimer = 38;
+    audioEngine.playBlastDoorsOpen();
+    this.onHaptic?.('medium');
+    this.emitVisual({
+      type: 'toast',
+      text: `RUSH ACCEPTED! FINISH IN 38s FOR ${this.getRushPayoutMultiplier().toFixed(1)}x PAYOUT!`,
+    });
+    this.notifyUI();
+    return true;
+  }
+
+  /** Skill Coolant Vent: tap when heat >= 70% to avoid Overheat, lock into Sweet Spot, and deal +6% burst! */
+  public triggerCoolantVent(): boolean {
+    if (this.state.launchPhase !== 'assembling') return false;
+    if (this.state.overheatTimer > 0 || this.state.comboHeat < 68) return false;
+
+    this.state.comboHeat = 72; // Locks directly into peak Golden Sweet Spot!
+    this.state.comboDecayDelay = 2.4;
+    const burst = this.getCurrentWorkRequired() * 0.06;
+    this.addWork(burst);
+    audioEngine.playHotspotBurst();
+    this.onHaptic?.('medium');
+    this.emitVisual({
+      type: 'hotspot_hit',
+      text: 'COOLANT VENT! +6% BURST!',
+      color: '#22D3EE',
+    });
+    this.notifyUI();
+    return true;
   }
 
   public selectMechaClass(classId: number): void {
@@ -479,24 +628,53 @@ export class MechaForgeEngine {
     this.notifyUI();
   }
 
-  /** Player manual tap on hangar bay */
+  /** Player manual tap on hangar bay (with Thermal Sweet-Spot & Overheat Risk-Reward!) */
   public handleTapWeld(canvasX: number, canvasY: number): void {
     audioEngine.unlock();
+    if (this.state.launchPhase === 'ready_ignite') {
+      this.triggerManualIgnite();
+      return;
+    }
     if (this.state.launchPhase !== 'assembling') return;
+    if (this.state.overheatTimer > 0) {
+      this.emitVisual({
+        type: 'tap',
+        x: canvasX,
+        y: canvasY,
+        text: 'OVERHEATED!',
+        color: '#EF4444',
+      });
+      return;
+    }
 
     this.state.totalTaps += 1;
-    this.state.comboHeat = Math.min(100, this.state.comboHeat + 11.5);
-    this.state.comboDecayDelay = 1.65 + this.getTechLevel('thermal_venting') * 0.6;
+    this.state.comboHeat = Math.min(100, this.state.comboHeat + 8.5);
+    this.state.comboDecayDelay = 1.75 + this.getTechLevel('thermal_venting') * 0.6;
+
+    // Pushing past 100% triggers a brief 2.4s steam vent overheat (skill check: tap VENT before 100%!)
+    if (this.state.comboHeat >= 100) {
+      this.state.overheatTimer = 2.4;
+      audioEngine.playHydraulicClank();
+      this.onHaptic?.('heavy');
+      this.emitVisual({
+        type: 'toast',
+        text: 'TORCH OVERHEAT! Tap VENT before 100% next time!',
+      });
+      this.notifyUI();
+      return;
+    }
+
     const combo = this.getComboMultiplier();
+    const inSweet = this.isInSweetSpot();
     if (combo > this.state.maxComboReached) {
       this.state.maxComboReached = combo;
     }
 
-    const workGain = this.getTapWorkPower();
+    const workGain = this.getTapWorkPower() * (inSweet ? 1.25 : 1);
     this.addWork(workGain);
 
-    // Small immediate alloy scrap bonus on tap so tapping always feels tangibly rewarding!
-    const scrapAlloy = Math.max(1, Math.round((this.getCurrentMechaPayout() * 0.004) * (combo >= 3 ? 1.5 : 1)));
+    // Immediate alloy scrap bonus on tap (2x inside Sweet Spot!)
+    const scrapAlloy = Math.max(1, Math.round(this.getCurrentMechaPayout() * (inSweet ? 0.008 : 0.004)));
     this.state.alloy += scrapAlloy;
     this.state.lifetimeAlloyInRun += scrapAlloy;
     this.state.lifetimeAlloyTotal += scrapAlloy;
@@ -508,8 +686,12 @@ export class MechaForgeEngine {
       x: canvasX,
       y: canvasY,
       amount: scrapAlloy,
-      text: combo >= 2 ? `+${formatNumber(workGain)} (${combo}x)` : `+${formatNumber(workGain)}`,
-      color: combo >= 4 ? '#F59E0B' : combo >= 2 ? '#0EA5E9' : '#FFFFFF',
+      text: inSweet
+        ? `CRIT +${formatNumber(workGain)} (${combo}x)`
+        : combo >= 2
+        ? `+${formatNumber(workGain)} (${combo}x)`
+        : `+${formatNumber(workGain)}`,
+      color: inSweet ? '#FACC15' : combo >= 2 ? '#38BDF8' : '#FFFFFF',
     });
     this.notifyUI();
   }

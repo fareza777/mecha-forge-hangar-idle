@@ -59,6 +59,11 @@ export function createInitialGameState(): GameState {
     frenzyTimer: 0,
     comboHeat: 0,
     comboDecayDelay: 0,
+    overheatTimer: 0,
+    rushTimer: 0,
+    rushMaxTime: 40,
+    rushStreak: 0,
+    perfectLaunchBonus: false,
 
     totalLaunches: 0,
     runLaunches: 0,

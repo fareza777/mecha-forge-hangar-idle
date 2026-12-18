@@ -6,6 +6,7 @@ export type TechBranch = 'speed' | 'automation' | 'contracts';
 
 export type LaunchPhase =
   | 'assembling'
+  | 'ready_ignite'
   | 'doors_opening'
   | 'igniting'
   | 'liftoff'
@@ -158,11 +159,16 @@ export interface GameState {
   botActiveTimers: Record<BotId, number>;
   doubleLaunchArmed: boolean;
 
-  // Active Timed Buffs
+  // Active Timed Buffs & Skill Challenge Mechanics
   adBoostTimer: number;       // 2x Welding Boost (10m)
   frenzyTimer: number;        // 3x Hyper-Weld Frenzy (30s)
-  comboHeat: number;          // 0..100
+  comboHeat: number;          // 0..100 (Sweet Spot 65..92 = Peak Overclock!)
   comboDecayDelay: number;
+  overheatTimer: number;      // >0 if pushed past 100% heat (2.4s steam vent)
+  rushTimer: number;          // >0 during Timed Rush Order challenge
+  rushMaxTime: number;
+  rushStreak: number;         // consecutive Rush wins (0..5)
+  perfectLaunchBonus: boolean;
 
   // Progression & Stats
   totalLaunches: number;

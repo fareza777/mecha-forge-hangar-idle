@@ -80,12 +80,12 @@ export const MECHA_CLASSES: MechaClassDef[] = [
 ];
 
 export const STAGE_NAMES = [
-  'Empty Endoskeleton Frame',
-  'Legs & Hydraulic Chassis',
-  'Torso & Fusion Core',
-  'Arms & Pauldrons',
-  'Head & Optic Visor',
-  'Launch Ready Complete',
+  'Empty Frame',
+  'Legs & Chassis',
+  'Torso & Core',
+  'Arms & Guard',
+  'Head & Visor',
+  'Launch Ready',
 ] as const;
 
 export const UPGRADES: UpgradeDef[] = [

@@ -39,6 +39,15 @@ export class AppController {
   private elProgressPct = document.getElementById('bay-progress-pct')!;
   private elComboMult = document.getElementById('combo-mult')!;
   private elComboFill = document.getElementById('combo-fill')!;
+  private elComboPill = document.getElementById('combo-pill')!;
+  private elComboZoneHint = document.getElementById('combo-zone-hint')!;
+  private elLiveObjective = document.getElementById('live-objective-bar')!;
+  private elBtnVent = document.getElementById('btn-coolant-vent')!;
+  private elRushBadge = document.getElementById('rush-badge')!;
+  private elRushMultTxt = document.getElementById('rush-mult-txt')!;
+  private elRushTimerTxt = document.getElementById('rush-timer-txt')!;
+  private elBtnStartRush = document.getElementById('btn-start-rush')!;
+  private elBtnIgnite = document.getElementById('btn-ignite-launch')!;
   private elActiveBuffs = document.getElementById('active-buffs')!;
   private elBotSkills = document.getElementById('bot-skills-rail')!;
   private elDockBody = document.getElementById('dock-body')!;
@@ -128,6 +137,20 @@ export class AppController {
       }
     });
 
+    // Interactive Skill & Challenge Controls: Coolant Vent, Rush Accept, Manual Ignite!
+    this.elBtnVent.addEventListener('click', () => {
+      audioEngine.unlock();
+      this.engine.triggerCoolantVent();
+    });
+    this.elBtnStartRush.addEventListener('click', () => {
+      audioEngine.unlock();
+      this.engine.startManualRushChallenge();
+    });
+    this.elBtnIgnite.addEventListener('click', () => {
+      audioEngine.unlock();
+      this.engine.triggerManualIgnite();
+    });
+
     // Backdrop click closes modal
     this.elModalBackdrop.addEventListener('click', (e) => {
       if (e.target === this.elModalBackdrop) this.closeModal();
@@ -200,13 +223,15 @@ export class AppController {
     const stageIdx = this.engine.getCurrentStageIndex();
 
     this.elAlloy.textContent = formatNumber(s.alloy);
-    this.elWps.textContent = `${formatRate(this.engine.getPassiveWorkPerSec())} WU/s`;
+    this.elWps.textContent = `${formatRate(this.engine.getPassiveWorkPerSec())}/s`;
     this.elBp.textContent = formatNumber(s.blueprints);
 
     this.elClassName.textContent = s.isPrototypeOrder ? `★ ${mc.name}` : mc.name;
     this.elStageLabel.textContent =
       s.launchPhase === 'assembling'
         ? `Stage ${stageIdx}/5 · ${STAGE_NAMES[stageIdx]}`
+        : s.launchPhase === 'ready_ignite'
+        ? '100% READY — IGNITE!'
         : s.launchPhase === 'doors_opening'
         ? 'Opening Blast Doors...'
         : s.launchPhase === 'igniting'
@@ -215,13 +240,48 @@ export class AppController {
         ? 'LIFTOFF!'
         : 'Dropping Next Frame...';
 
-    this.elPayoutTag.textContent = `+${formatNumber(this.engine.getCurrentMechaPayout())} Alloy`;
+    this.elPayoutTag.textContent = `+${formatNumber(this.engine.getCurrentMechaPayout())}`;
     this.elProgressFill.style.width = `${pct}%`;
     this.elProgressPct.textContent = `${pct}%`;
 
-    // Combo Meter
-    this.elComboMult.textContent = `${this.engine.getComboMultiplier()}x`;
+    // Live Objective Banner
+    const obj = this.engine.getCurrentLiveObjective();
+    this.elLiveObjective.textContent = obj.text;
+    this.elLiveObjective.classList.toggle('urgent', obj.urgent);
+
+    // Thermal Overclock Sweet-Spot Gauge & Coolant Vent Button
+    const inSweet = this.engine.isInSweetSpot();
+    const overheated = this.engine.isOverheated();
+    this.elComboMult.textContent = overheated ? 'HOT!' : `${this.engine.getComboMultiplier()}x`;
     this.elComboFill.style.width = `${Math.round(s.comboHeat)}%`;
+    this.elComboPill.classList.toggle('sweet-spot', inSweet);
+    this.elComboPill.classList.toggle('overheated', overheated);
+    this.elComboZoneHint.textContent = overheated
+      ? `COOL ${s.overheatTimer.toFixed(1)}s`
+      : inSweet
+      ? 'SWEET SPOT!'
+      : `HEAT ${Math.round(s.comboHeat)}%`;
+
+    const showVent = s.launchPhase === 'assembling' && !overheated && s.comboHeat >= 68;
+    this.elBtnVent.classList.toggle('hidden', !showVent);
+
+    // Rush Order Challenge Badge vs Accept Button
+    const rushActive = s.rushTimer > 0;
+    this.elRushBadge.classList.toggle('hidden', !rushActive);
+    if (rushActive) {
+      this.elRushMultTxt.textContent = `${this.engine.getRushPayoutMultiplier().toFixed(1)}x`;
+      this.elRushTimerTxt.textContent = `${s.rushTimer.toFixed(1)}s`;
+    }
+    const canAcceptRush =
+      s.launchPhase === 'assembling' && !rushActive && this.engine.getProgressRatio() <= 0.35 && s.totalLaunches >= 1;
+    this.elBtnStartRush.classList.toggle('hidden', !canAcceptRush);
+    if (canAcceptRush) {
+      const nextMult = Math.min(5.0, 2.5 + s.rushStreak * 0.5).toFixed(1);
+      this.elBtnStartRush.textContent = `RUSH ${nextMult}x`;
+    }
+
+    // Manual IGNITE LAUNCH! (+25% Perfect Bonus) Button
+    this.elBtnIgnite.classList.toggle('hidden', s.launchPhase !== 'ready_ignite');
 
     // Active Timed Buffs
     const buffs: string[] = [];
@@ -305,7 +365,7 @@ export class AppController {
           : `+${Math.round(lv * def.globalSpeedPctPerLv * mult)}% Speed`;
 
       return `
-        <div class="upgrade-row">
+        <div class="upgrade-row ${canAfford ? 'affordable' : ''}">
           <div class="upg-icon-box">
             <img src="${def.icon}" alt="${def.name}" />
             <span class="upg-lv-tag">Lv.${lv}</span>
@@ -351,7 +411,7 @@ export class AppController {
         const cost = getTechNodeCost(node, lv);
         const canAfford = !maxed && s.blueprints >= cost;
         return `
-          <div class="card-compact">
+          <div class="card-compact ${canAfford ? 'ready-glow' : ''}">
             <div style="min-width:0; flex:1;">
               <div class="upg-head">
                 <span class="upg-name">${node.name}</span>
@@ -404,7 +464,7 @@ export class AppController {
         const pct = Math.round((prog / c.target) * 100);
         const done = prog >= c.target;
         return `
-          <div class="card-compact">
+          <div class="card-compact ${done ? 'ready-glow' : ''}">
             <div style="flex:1; min-width:0;">
               <div class="upg-head">
                 <span class="upg-name">${c.title}</span>
@@ -462,23 +522,23 @@ export class AppController {
 
       return `
         <div class="codex-card ${unlocked ? '' : 'locked'}">
-          <img class="codex-portrait" src="./assets/mechas/portrait_${mc.id}_${mc.key}.png" alt="${mc.name}" />
-          <div style="min-width:0;">
-            <div class="upg-head">
-              <span class="upg-name">${unlocked ? mc.name : 'Classified Frame'}</span>
-              <span class="upg-stat">${unlocked ? `${launches} Launched` : `${mc.unlockLaunches} Launches`}</span>
+          <div class="codex-top-row">
+            <img class="codex-portrait" src="./assets/mechas/portrait_${mc.id}_${mc.key}.png" alt="${mc.name}" />
+            <div style="min-width:0;">
+              <div class="upg-name">${unlocked ? mc.name : 'Classified Frame'}</div>
+              <div class="upg-stat">${unlocked ? `${launches} Launched` : `Unlock: ${mc.unlockLaunches} Launches`}</div>
+              ${
+                unlocked
+                  ? `<div class="dock-summary" style="font-size:12px;">${nextM ? nextM.label : 'Mastered!'}</div>`
+                  : ''
+              }
             </div>
-            <p class="card-desc">${unlocked ? mc.lore : 'Complete more hangar launches to unlock this aerospace classification blueprint.'}</p>
-            ${
-              unlocked
-                ? `<div class="dock-summary" style="margin-top:3px;">Next Codex Bonus: ${nextM ? nextM.label : 'All Milestones Mastered!'}</div>`
-                : ''
-            }
+            <button class="buy-btn ${isSelected ? 'green' : 'blue'}" data-select-class="${mc.id}" ${unlocked && !isSelected ? '' : 'disabled'}>
+              <span>${!unlocked ? 'LOCKED' : isSelected ? 'ACTIVE' : 'BUILD'}</span>
+              <span class="buy-sub">${unlocked ? `${formatNumber(mc.basePayout)}` : `Tier ${mc.id + 1}`}</span>
+            </button>
           </div>
-          <button class="buy-btn ${isSelected ? 'green' : 'blue'}" data-select-class="${mc.id}" ${unlocked && !isSelected ? '' : 'disabled'}>
-            <span>${!unlocked ? 'LOCKED' : isSelected ? 'ACTIVE' : 'BUILD'}</span>
-            <span class="buy-sub">${unlocked ? `${formatNumber(mc.basePayout)} Base` : `Lv.${mc.id + 1}`}</span>
-          </button>
+          <p class="card-desc">${unlocked ? mc.lore : 'Complete more hangar launches to unlock this aerospace classification blueprint.'}</p>
         </div>`;
     }).join('');
 
@@ -516,7 +576,7 @@ export class AppController {
       <div class="settings-row">
         <span>Display Theme</span>
         <div class="seg-btns">
-          <button id="set-light" class="seg-btn ${st.theme === 'light' ? 'active' : ''}">Light (Default)</button>
+          <button id="set-light" class="seg-btn ${st.theme === 'light' ? 'active' : ''}">Light</button>
           <button id="set-dark" class="seg-btn ${st.theme === 'dark' ? 'active' : ''}">Dark</button>
         </div>
       </div>
@@ -668,9 +728,10 @@ export class AppController {
         Accelerate bay operations with optional Rewarded Video boosts, or upgrade once to Remove Ads permanently across all banners and launch breaks.
       </p>
       <div class="card-compact" style="margin-bottom:8px;">
-        <div>
+        <img src="./assets/ui/icon_shield_noads.png" alt="VIP" style="width:42px;height:42px;object-fit:contain;" />
+        <div style="flex:1;">
           <div class="upg-name">Remove All Forced Ads</div>
-          <div class="dock-summary">Removes Banner & Interstitial ads forever · USD 4.99</div>
+          <div class="dock-summary">No Banner or Launch Break Ads forever · $4.99</div>
         </div>
         <button id="shop-buy-noads" class="buy-btn" ${owned ? 'disabled' : ''}>
           <span>${owned ? 'OWNED' : '$4.99'}</span>
@@ -678,7 +739,8 @@ export class AppController {
         </button>
       </div>
       <div class="card-compact" style="margin-bottom:8px;">
-        <div>
+        <img src="./assets/ui/icon_shop.png" alt="Boost" style="width:42px;height:42px;object-fit:contain;" />
+        <div style="flex:1;">
           <div class="upg-name">2x Welding Speed (10m)</div>
           <div class="dock-summary">Doubles all welding arms, drones, and tap output.</div>
         </div>
@@ -688,7 +750,8 @@ export class AppController {
         </button>
       </div>
       <div class="card-compact" style="margin-bottom:10px;">
-        <div>
+        <img src="./assets/ui/icon_rocket.png" alt="Launch" style="width:42px;height:42px;object-fit:contain;" />
+        <div style="flex:1;">
           <div class="upg-name">Instant Mecha Launch</div>
           <div class="dock-summary">Completes the active mecha frame to 100% immediately.</div>
         </div>

@@ -332,6 +332,16 @@ export class HangarDioramaRenderer {
       (this.engine.state.botActiveTimers.sparky > 0 ? 1.8 : 1);
     this.conveyorOffset = (this.conveyorOffset + conveyorSpeed * dt) % 10000;
 
+    // Overheat steam vents visibly when torch overheats
+    if (this.engine.isOverheated() && Math.random() < 0.45) {
+      this.spawnSteam(this.mechaCenterX + (Math.random() - 0.5) * 90, this.mechaFootY - this.mechaDrawH * 0.45, 1);
+    }
+
+    // Pre-ignition steam buildup while waiting for manual IGNITE LAUNCH!
+    if (phase === 'ready_ignite' && Math.random() < 0.35) {
+      this.spawnSteam(this.mechaCenterX, this.mechaFootY - 6, 1);
+    }
+
     // Periodic ambient sparks from automated welding arms
     this.welderSparkTimer -= dt;
     if (this.welderSparkTimer <= 0 && phase === 'assembling') {
@@ -484,6 +494,29 @@ export class HangarDioramaRenderer {
     // 13. Interactive Glowing Hotspot Repair Reticle
     if (this.engine.hotspot.active && phase === 'assembling') {
       this.drawHotspotTarget(ctx);
+    }
+
+    // 13b. First-time clear visual "TAP TO WELD!" prompt until player lands 5 taps
+    if (this.engine.state.totalTaps < 5 && phase === 'assembling' && !this.engine.hotspot.active) {
+      const pulse = 1 + 0.08 * Math.sin(this.time * 7);
+      const px = this.mechaCenterX;
+      const py = this.mechaFootY - this.mechaDrawH * 0.46;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.strokeStyle = '#F97316';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-84, -20, 168, 40, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = '800 16px "Chakra Petch", "Russo One", sans-serif';
+      ctx.fillStyle = '#FEF08A';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TAP MECHA TO WELD!', 0, 1);
+      ctx.restore();
     }
 
     // 14. Juice: Particles, Flying Alloy Bolts & Floating Numbers
@@ -947,10 +980,10 @@ export class HangarDioramaRenderer {
       const a = Math.max(0, Math.min(1, l.life / (l.maxLife * 0.35)));
       ctx.save();
       ctx.globalAlpha = a;
-      ctx.font = `800 ${Math.round(15 * l.scale)}px "Rajdhani", system-ui, sans-serif`;
+      ctx.font = `800 ${Math.round(18 * l.scale)}px "Chakra Petch", "Russo One", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 5;
       ctx.strokeStyle = '#0F172A';
       ctx.strokeText(l.text, l.x, l.y);
       ctx.fillStyle = l.color;
