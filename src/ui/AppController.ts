@@ -190,6 +190,8 @@ export class AppController {
       } else if (btn.dataset.selectClass) {
         this.engine.selectMechaClass(Number(btn.dataset.selectClass));
         this.renderDock();
+      } else if (btn.dataset.inspectClass) {
+        this.openMechaShowcaseModal(Number(btn.dataset.inspectClass));
       }
     });
 
@@ -229,16 +231,16 @@ export class AppController {
     this.elClassName.textContent = s.isPrototypeOrder ? `★ ${mc.name}` : mc.name;
     this.elStageLabel.textContent =
       s.launchPhase === 'assembling'
-        ? `Stage ${stageIdx}/5 · ${STAGE_NAMES[stageIdx]}`
+        ? `STAGE ${stageIdx}/5`
         : s.launchPhase === 'ready_ignite'
-        ? '100% READY — IGNITE!'
+        ? '100% READY!'
         : s.launchPhase === 'doors_opening'
-        ? 'Opening Blast Doors...'
+        ? 'DOORS OPEN'
         : s.launchPhase === 'igniting'
-        ? 'Igniting Thrusters!'
+        ? 'IGNITING!'
         : s.launchPhase === 'liftoff'
         ? 'LIFTOFF!'
-        : 'Dropping Next Frame...';
+        : 'NEW FRAME';
 
     this.elPayoutTag.textContent = `+${formatNumber(this.engine.getCurrentMechaPayout())}`;
     this.elProgressFill.style.width = `${pct}%`;
@@ -398,6 +400,16 @@ export class AppController {
       ${rows}`;
   }
 
+  private getTechIcon(branch: TechBranch, id: string): string {
+    if (id === 'hyper_capacitor' || id === 'thermal_venting') return './assets/ui/icon_fire.png';
+    if (id === 'quick_drop') return './assets/ui/icon_rocket.png';
+    if (id === 'bp_refinery') return './assets/ui/icon_blueprint.png';
+    if (id === 'salvage_dividend') return './assets/ui/icon_alloy.png';
+    if (branch === 'speed') return './assets/ui/icon_speed.png';
+    if (branch === 'automation') return './assets/ui/icon_auto.png';
+    return './assets/ui/icon_value.png';
+  }
+
   private renderTechTab(): void {
     const s = this.engine.state;
     const bpReady = this.engine.getPrestigeBlueprintsReady();
@@ -410,18 +422,15 @@ export class AppController {
         const maxed = lv >= node.maxLevel;
         const cost = getTechNodeCost(node, lv);
         const canAfford = !maxed && s.blueprints >= cost;
+        const tileClass = maxed ? 'green' : canAfford ? 'orange' : '';
         return `
-          <div class="card-compact ${canAfford ? 'ready-glow' : ''}">
-            <div style="min-width:0; flex:1;">
-              <div class="upg-head">
-                <span class="upg-name">${node.name}</span>
-                <span class="upg-stat">Lv.${lv}/${node.maxLevel} · ${node.effectLabel(lv || 1)}</span>
-              </div>
-              <p class="card-desc">${node.description}</p>
-            </div>
-            <button class="buy-btn blue" data-tech="${node.id}" ${canAfford ? '' : 'disabled'}>
-              <span>${maxed ? 'MAX' : `${cost} BP`}</span>
-              <span class="buy-sub">${maxed ? 'DONE' : 'RESEARCH'}</span>
+          <div class="collector-tile ${tileClass}">
+            <div class="tile-ribbon">${node.name}</div>
+            <img class="tile-icon-md" src="${this.getTechIcon(node.branch, node.id)}" alt="${node.name}" />
+            <div class="tile-stat-chip">${node.effectLabel(lv || 1)}</div>
+            <div class="tile-mini-meta">Lv.${lv} / ${node.maxLevel}</div>
+            <button class="buy-btn blue tile-buy-btn" data-tech="${node.id}" ${canAfford ? '' : 'disabled'}>
+              <span>${maxed ? 'MAXED' : `${cost} BP`}</span>
             </button>
           </div>`;
       })
@@ -429,28 +438,31 @@ export class AppController {
 
     this.elDockBody.innerHTML = `
       <div class="prestige-banner">
-        <div>
-          <div class="upg-name">Orbital Prestige (${s.totalPrestiges} Runs)</div>
-          <div class="dock-summary">${bpReady > 0 ? `Reset bay to claim +${bpReady} Blueprints!` : 'Launch 8 mechas to unlock Orbital Prestige.'}</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <img src="./assets/ui/icon_blueprint.png" alt="BP" style="width:36px;height:36px;object-fit:contain;" />
+          <div>
+            <div class="upg-name">PRESTIGE · RUN #${s.totalPrestiges + 1}</div>
+            <div class="dock-summary">${bpReady > 0 ? `READY: +${bpReady} BLUEPRINTS!` : `Need 8 Launches (${s.totalLaunches}/8)`}</div>
+          </div>
         </div>
         <button id="btn-prestige-now" class="buy-btn blue" ${bpReady > 0 ? '' : 'disabled'}>
           <span>+${bpReady} BP</span>
-          <span class="buy-sub">PRESTIGE</span>
+          <span class="buy-sub">REBOOT</span>
         </button>
       </div>
       <div class="dock-toolbar">
         <div class="seg-btns">
-          <button class="seg-btn ${this.activeTechBranch === 'speed' ? 'active' : ''}" data-branch="speed">Speed</button>
-          <button class="seg-btn ${this.activeTechBranch === 'automation' ? 'active' : ''}" data-branch="automation">Automation</button>
-          <button class="seg-btn ${this.activeTechBranch === 'contracts' ? 'active' : ''}" data-branch="contracts">Value</button>
+          <button class="seg-btn branch-pill ${this.activeTechBranch === 'speed' ? 'active' : ''}" data-branch="speed"><img src="./assets/ui/icon_speed.png" alt="" />SPD</button>
+          <button class="seg-btn branch-pill ${this.activeTechBranch === 'automation' ? 'active' : ''}" data-branch="automation"><img src="./assets/ui/icon_auto.png" alt="" />AUTO</button>
+          <button class="seg-btn branch-pill ${this.activeTechBranch === 'contracts' ? 'active' : ''}" data-branch="contracts"><img src="./assets/ui/icon_value.png" alt="" />VAL</button>
         </div>
         ${
           hasAutoBuyer
-            ? `<button id="btn-toggle-autobuy" class="seg-btn ${s.autoBuyersEnabled ? 'active' : ''}">Auto-Buy: ${s.autoBuyersEnabled ? 'ON' : 'OFF'}</button>`
+            ? `<button id="btn-toggle-autobuy" class="seg-btn ${s.autoBuyersEnabled ? 'active' : ''}">AUTO: ${s.autoBuyersEnabled ? 'ON' : 'OFF'}</button>`
             : `<span class="dock-summary">BP: ${s.blueprints}</span>`
         }
       </div>
-      ${nodes}`;
+      <div class="grid-2">${nodes}</div>`;
   }
 
   private renderContractsTab(): void {
@@ -458,56 +470,54 @@ export class AppController {
       .map((id) => CONTRACTS.find((c) => c.id === id))
       .filter((c): c is NonNullable<typeof c> => Boolean(c));
 
+    // Top: 3-Column Visual Specialist Engineer Bot Roster (Huge 3D Characters, ZERO paragraphs!)
+    const bots = ENGINEER_BOTS.map((bot) => {
+      const unlocked = this.engine.isBotUnlocked(bot.id);
+      const shortSkill =
+        bot.id === 'sparky' ? '4x CRANE' : bot.id === 'magneto' ? '+45% ALLOY' : '2x LAUNCH';
+      return `
+        <div class="collector-tile bot-tile ${unlocked ? 'orange' : 'locked'}">
+          <div class="tile-ribbon">${bot.name}</div>
+          <img class="tile-icon-md" src="./assets/sprites/bot_${bot.id}.png" alt="${bot.name}" style="${unlocked ? '' : 'filter:brightness(0.25);'}" />
+          <div class="bot-skill-pill">${shortSkill}</div>
+          <div class="tile-mini-meta">${unlocked ? 'ACTIVE' : `🔒 ${bot.unlockLaunches}`}</div>
+        </div>`;
+    }).join('');
+
+    // Below: Compact Visual Reward Mission Trackers
     const cards = active
       .map((c) => {
         const prog = Math.min(c.target, this.engine.getContractProgress(c));
         const pct = Math.round((prog / c.target) * 100);
         const done = prog >= c.target;
+        const rewardIco = c.rewardBlueprints > 0 ? './assets/ui/icon_blueprint.png' : './assets/ui/icon_alloy.png';
         return `
-          <div class="card-compact ${done ? 'ready-glow' : ''}">
-            <div style="flex:1; min-width:0;">
+          <div class="upgrade-row ${done ? 'affordable' : ''}">
+            <div class="upg-icon-box">
+              <img src="${rewardIco}" alt="Reward" />
+              <span class="upg-lv-tag">${pct}%</span>
+            </div>
+            <div class="upg-info">
               <div class="upg-head">
                 <span class="upg-name">${c.title}</span>
-                <span class="upg-stat">${formatNumber(prog)} / ${formatNumber(c.target)}</span>
+                <span class="upg-stat">${formatNumber(prog)}/${formatNumber(c.target)}</span>
               </div>
               <div class="milestone-row">
                 <div class="milestone-bar"><div class="milestone-fill" style="width:${pct}%"></div></div>
-                <span class="milestone-lbl">+${formatNumber(c.rewardAlloy)} Alloy${c.rewardBlueprints ? ` +${c.rewardBlueprints} BP` : ''}</span>
+                <span class="milestone-lbl">+${formatNumber(c.rewardAlloy)}${c.rewardBlueprints ? ` +${c.rewardBlueprints}BP` : ''}</span>
               </div>
             </div>
             <button class="buy-btn green" data-contract="${c.id}" ${done ? '' : 'disabled'}>
               <span>${done ? 'CLAIM' : `${pct}%`}</span>
-              <span class="buy-sub">REWARD</span>
+              <span class="buy-sub">${done ? 'TAP!' : 'GOAL'}</span>
             </button>
           </div>`;
       })
       .join('');
 
-    // Also show Specialist Engineer Bot Unlock Milestones below contracts!
-    const bots = ENGINEER_BOTS.map((bot) => {
-      const unlocked = this.engine.isBotUnlocked(bot.id);
-      return `
-        <div class="card-compact">
-          <img src="./assets/sprites/bot_${bot.id}.png" alt="${bot.name}" style="width:36px;height:36px;object-fit:contain;" />
-          <div style="flex:1; min-width:0;">
-            <div class="upg-head">
-              <span class="upg-name">${bot.name} · ${bot.skillName}</span>
-              <span class="upg-stat">${unlocked ? 'ACTIVE' : `Unlock: ${bot.unlockLaunches} Launches`}</span>
-            </div>
-            <p class="card-desc">${bot.passiveDesc}. Active: ${bot.skillDesc}.</p>
-          </div>
-        </div>`;
-    }).join('');
-
     this.elDockBody.innerHTML = `
-      <div class="dock-toolbar">
-        <span class="dock-summary">Active Contracts (${this.engine.state.completedContracts.length}/${CONTRACTS.length} Done)</span>
-      </div>
-      ${cards || '<div class="card-compact"><span class="upg-name">All Orbital Contracts Completed!</span></div>'}
-      <div class="dock-toolbar" style="margin-top:4px;">
-        <span class="dock-summary">Specialist Engineer Bots (Milestone Unlocks)</span>
-      </div>
-      ${bots}`;
+      <div class="grid-3">${bots}</div>
+      ${cards || '<div class="card-compact"><span class="upg-name">All Orbital Missions Cleared!</span></div>'}`;
   }
 
   private renderCodexTab(): void {
@@ -518,35 +528,58 @@ export class AppController {
       const unlocked = mc.id <= highest;
       const launches = this.engine.state.classLaunches[mc.id] ?? 0;
       const isSelected = this.engine.state.selectedClassId === mc.id;
-      const nextM = CODEX_MILESTONES.find((m) => launches < m.launches);
+      const tileClass = !unlocked ? 'locked' : isSelected ? 'orange' : '';
 
       return `
-        <div class="codex-card ${unlocked ? '' : 'locked'}">
-          <div class="codex-top-row">
-            <img class="codex-portrait" src="./assets/mechas/portrait_${mc.id}_${mc.key}.png" alt="${mc.name}" />
-            <div style="min-width:0;">
-              <div class="upg-name">${unlocked ? mc.name : 'Classified Frame'}</div>
-              <div class="upg-stat">${unlocked ? `${launches} Launched` : `Unlock: ${mc.unlockLaunches} Launches`}</div>
-              ${
-                unlocked
-                  ? `<div class="dock-summary" style="font-size:12px;">${nextM ? nextM.label : 'Mastered!'}</div>`
-                  : ''
-              }
+        <div class="collector-tile ${tileClass}">
+          <div class="tile-ribbon">${unlocked ? mc.name : `TIER ${mc.id + 1}`}</div>
+          <button style="border:none;background:none;padding:0;cursor:pointer;" data-inspect-class="${mc.id}" ${unlocked ? '' : 'disabled'}>
+            <div class="tile-art-wrap">
+              <img class="tile-art-lg" src="./assets/mechas/portrait_${mc.id}_${mc.key}.png" alt="${mc.name}" />
+              ${unlocked ? '' : '<img class="tile-lock-badge" src="./assets/ui/icon_lock.png" alt="Locked" />'}
             </div>
-            <button class="buy-btn ${isSelected ? 'green' : 'blue'}" data-select-class="${mc.id}" ${unlocked && !isSelected ? '' : 'disabled'}>
-              <span>${!unlocked ? 'LOCKED' : isSelected ? 'ACTIVE' : 'BUILD'}</span>
-              <span class="buy-sub">${unlocked ? `${formatNumber(mc.basePayout)}` : `Tier ${mc.id + 1}`}</span>
-            </button>
-          </div>
-          <p class="card-desc">${unlocked ? mc.lore : 'Complete more hangar launches to unlock this aerospace classification blueprint.'}</p>
+          </button>
+          <div class="tile-stat-chip">${unlocked ? `${launches} LAUNCHED` : `NEED ${mc.unlockLaunches}`}</div>
+          <button class="buy-btn ${isSelected ? 'green' : 'blue'} tile-buy-btn" data-select-class="${mc.id}" ${unlocked && !isSelected ? '' : 'disabled'}>
+            <span>${!unlocked ? 'LOCKED' : isSelected ? 'ACTIVE' : `BUILD · ${formatNumber(mc.basePayout)}`}</span>
+          </button>
         </div>`;
     }).join('');
 
     this.elDockBody.innerHTML = `
       <div class="dock-toolbar">
-        <span class="dock-summary">Mecha Codex · Permanent Global Bonus: +${globalBonus}% Speed & Payout</span>
+        <span class="dock-summary">MECHA GALLERY · GLOBAL +${globalBonus}%</span>
+        <span class="dock-summary">TAP MECHA TO INSPECT</span>
       </div>
-      ${cards}`;
+      <div class="grid-2">${cards}</div>`;
+  }
+
+  private openMechaShowcaseModal(classId: number): void {
+    const mc = MECHA_CLASSES[classId];
+    if (!mc) return;
+    const launches = this.engine.state.classLaunches[mc.id] ?? 0;
+    const milestones = CODEX_MILESTONES.map((m) => {
+      const hit = launches >= m.launches;
+      return `<div class="tile-stat-chip" style="background:${hit ? '#10b981' : 'rgba(15,23,42,0.12)'};color:${hit ? '#fff' : 'inherit'};">${hit ? '✓ ' : ''}${m.launches}x (+${m.bonusPct}%)</div>`;
+    }).join('');
+
+    this.openModal(`
+      <div class="modal-header">
+        <h2 class="modal-title">${mc.name}</h2>
+        <button class="modal-close" aria-label="Close">✕</button>
+      </div>
+      <div style="text-align:center;margin-bottom:8px;">
+        <img src="./assets/mechas/class_${mc.id}_${mc.key}.png" alt="${mc.name}" style="height:190px;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(15,23,42,0.35));" />
+        <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:6px;">${milestones}</div>
+      </div>
+      <p class="justified-copy" style="margin-bottom:10px;">${mc.lore}</p>
+      <button id="showcase-deploy" class="btn-primary">BUILD ${mc.name.toUpperCase()} (${formatNumber(mc.basePayout)} BASE)</button>
+    `);
+    document.getElementById('showcase-deploy')!.onclick = () => {
+      this.engine.selectMechaClass(mc.id);
+      this.closeModal();
+      this.renderDock();
+    };
   }
 
   /* =========================================================
@@ -570,49 +603,48 @@ export class AppController {
 
     this.openModal(`
       <div class="modal-header">
-        <h2 class="modal-title">Hangar Settings</h2>
+        <h2 class="modal-title">HANGAR CONSOLE</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
       <div class="settings-row">
-        <span>Display Theme</span>
+        <span>Theme</span>
         <div class="seg-btns">
           <button id="set-light" class="seg-btn ${st.theme === 'light' ? 'active' : ''}">Light</button>
           <button id="set-dark" class="seg-btn ${st.theme === 'dark' ? 'active' : ''}">Dark</button>
         </div>
       </div>
       <div class="settings-row">
-        <span>Mechanical SFX (${Math.round(st.sfxVolume * 100)}%)</span>
+        <span style="display:flex;align-items:center;gap:6px;"><img src="./assets/ui/icon_sound.png" style="width:22px;height:22px;" alt="" />SFX ${Math.round(st.sfxVolume * 100)}%</span>
         <input id="set-sfx" type="range" min="0" max="100" value="${Math.round(st.sfxVolume * 100)}" />
       </div>
       <div class="settings-row">
-        <span>Hangar Ambience (${Math.round(st.ambienceVolume * 100)}%)</span>
+        <span style="display:flex;align-items:center;gap:6px;"><img src="./assets/ui/icon_sound.png" style="width:22px;height:22px;" alt="" />Bay ${Math.round(st.ambienceVolume * 100)}%</span>
         <input id="set-amb" type="range" min="0" max="100" value="${Math.round(st.ambienceVolume * 100)}" />
       </div>
       <div class="settings-row">
-        <span>Mute All Audio</span>
-        <button id="set-mute" class="seg-btn ${st.muted ? 'active' : ''}">${st.muted ? 'MUTED' : 'SOUND ON'}</button>
+        <span>Audio / Haptics</span>
+        <div class="seg-btns">
+          <button id="set-mute" class="seg-btn ${st.muted ? 'active' : ''}">${st.muted ? 'MUTED' : 'ON'}</button>
+          <button id="set-haptics" class="seg-btn ${st.haptics ? 'active' : ''}">VIB: ${st.haptics ? 'ON' : 'OFF'}</button>
+        </div>
       </div>
       <div class="settings-row">
-        <span>Haptic Feedback</span>
-        <button id="set-haptics" class="seg-btn ${st.haptics ? 'active' : ''}">${st.haptics ? 'ON' : 'OFF'}</button>
-      </div>
-      <div class="settings-row">
-        <span>Battery Saver Mode</span>
+        <span>Battery Saver</span>
         <button id="set-battery" class="seg-btn ${st.batterySaver ? 'active' : ''}">${st.batterySaver ? 'ON' : 'OFF'}</button>
       </div>
-      <div style="margin-top:12px;">
+      <div style="margin-top:10px;">
         <button id="set-remove-ads" class="btn-primary" ${removeAds ? 'disabled' : ''}>
-          ${removeAds ? '✓ REMOVE ADS ACTIVE' : 'REMOVE ADS — USD 4.99'}
+          ${removeAds ? '✓ VIP REMOVE ADS ACTIVE' : 'REMOVE ADS VIP · $4.99'}
         </button>
       </div>
       <div class="modal-btn-row">
-        <button id="set-restore" class="btn-secondary">Restore Purchase</button>
-        <button id="set-about" class="btn-secondary">About F7 Dev</button>
-        <button id="set-rate" class="btn-secondary">Rate Game ★</button>
-        <button id="set-share" class="btn-secondary">Share Hangar</button>
+        <button id="set-restore" class="btn-secondary">Restore</button>
+        <button id="set-about" class="btn-secondary">About F7</button>
+        <button id="set-rate" class="btn-secondary">Rate ★</button>
+        <button id="set-share" class="btn-secondary">Share</button>
       </div>
-      <div style="margin-top:10px;">
-        <button id="set-reset" class="btn-secondary" style="color:#ef4444;">Reset Save Data</button>
+      <div style="margin-top:8px;">
+        <button id="set-reset" class="btn-secondary" style="color:#dc2626;">Reset Save</button>
       </div>
     `);
 
@@ -721,43 +753,40 @@ export class AppController {
     const owned = this.engine.state.removeAdsOwned;
     this.openModal(`
       <div class="modal-header">
-        <h2 class="modal-title">Hangar Boosts & Store</h2>
+        <h2 class="modal-title">BOOSTS &amp; VIP STORE</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      <p class="justified-copy">
-        Accelerate bay operations with optional Rewarded Video boosts, or upgrade once to Remove Ads permanently across all banners and launch breaks.
-      </p>
-      <div class="card-compact" style="margin-bottom:8px;">
-        <img src="./assets/ui/icon_shield_noads.png" alt="VIP" style="width:42px;height:42px;object-fit:contain;" />
-        <div style="flex:1;">
-          <div class="upg-name">Remove All Forced Ads</div>
-          <div class="dock-summary">No Banner or Launch Break Ads forever · $4.99</div>
+      <div class="hero-offer-card">
+        <img class="hero-offer-ico" src="./assets/ui/icon_shield_noads.png" alt="VIP" />
+        <div>
+          <div class="upg-name" style="color:#0f172a;">REMOVE ADS VIP</div>
+          <div class="dock-summary" style="color:#475569;">Zero Banner &amp; Break Ads</div>
         </div>
         <button id="shop-buy-noads" class="buy-btn" ${owned ? 'disabled' : ''}>
           <span>${owned ? 'OWNED' : '$4.99'}</span>
-          <span class="buy-sub">ONE-TIME</span>
+          <span class="buy-sub">FOREVER</span>
         </button>
       </div>
-      <div class="card-compact" style="margin-bottom:8px;">
-        <img src="./assets/ui/icon_shop.png" alt="Boost" style="width:42px;height:42px;object-fit:contain;" />
-        <div style="flex:1;">
-          <div class="upg-name">2x Welding Speed (10m)</div>
-          <div class="dock-summary">Doubles all welding arms, drones, and tap output.</div>
+      <div class="hero-offer-card blue-card">
+        <img class="hero-offer-ico" src="./assets/ui/icon_shop.png" alt="Boost" />
+        <div>
+          <div class="upg-name">2x WELD BOOST</div>
+          <div class="dock-summary">All Speed 2x · 10 Min</div>
         </div>
         <button id="shop-ad-boost" class="buy-btn blue">
           <span>FREE</span>
-          <span class="buy-sub">WATCH AD</span>
+          <span class="buy-sub">AD 2x</span>
         </button>
       </div>
-      <div class="card-compact" style="margin-bottom:10px;">
-        <img src="./assets/ui/icon_rocket.png" alt="Launch" style="width:42px;height:42px;object-fit:contain;" />
-        <div style="flex:1;">
-          <div class="upg-name">Instant Mecha Launch</div>
-          <div class="dock-summary">Completes the active mecha frame to 100% immediately.</div>
+      <div class="hero-offer-card blue-card">
+        <img class="hero-offer-ico" src="./assets/ui/icon_rocket.png" alt="Launch" />
+        <div>
+          <div class="upg-name">INSTANT LAUNCH</div>
+          <div class="dock-summary">Skip straight to 100%</div>
         </div>
         <button id="shop-ad-launch" class="buy-btn green">
           <span>LAUNCH</span>
-          <span class="buy-sub">WATCH AD</span>
+          <span class="buy-sub">AD</span>
         </button>
       </div>
       <button id="shop-restore" class="btn-secondary">Restore Purchase</button>
@@ -801,28 +830,34 @@ export class AppController {
     const canClaim = this.engine.canClaimDailyReward();
     const curIdx = this.engine.state.dailyStreak % DAILY_REWARDS.length;
 
+    const iconFor = (type: string) =>
+      type === 'alloy_mult'
+        ? './assets/ui/icon_alloy.png'
+        : type === 'blueprints'
+        ? './assets/ui/icon_blueprint.png'
+        : type === 'frenzy'
+        ? './assets/ui/icon_fire.png'
+        : './assets/ui/icon_gift.png';
+
     const cells = DAILY_REWARDS.map((r, idx) => {
       const isCurrent = idx === curIdx && canClaim;
       const isPast = idx < curIdx;
       return `
-        <div class="daily-cell ${idx === 6 ? 'day7' : ''} ${isCurrent ? 'current' : ''} ${isPast ? 'claimed' : ''}">
-          <div style="font-family:'Rajdhani',sans-serif;font-weight:700;font-size:13px;">${r.title}</div>
-          <div style="font-weight:700;color:var(--accent-blue);margin-top:3px;">${r.label}</div>
-          <div style="font-size:10px;color:var(--text-dim);margin-top:2px;">${isPast ? '✓ Claimed' : isCurrent ? 'READY' : 'Locked'}</div>
+        <div class="daily-tile ${idx === 6 ? 'day7' : ''} ${isCurrent ? 'current' : ''} ${isPast ? 'claimed' : ''}">
+          <div class="tile-ribbon" style="font-size:11px;padding-bottom:2px;">DAY ${r.day}</div>
+          <img class="daily-ico" src="${iconFor(r.type)}" alt="${r.label}" />
+          <div style="font-family:'Russo One',sans-serif;font-size:12px;">${r.label}</div>
         </div>`;
     }).join('');
 
     this.openModal(`
       <div class="modal-header">
-        <h2 class="modal-title">7-Day Daily Supply Rewards</h2>
+        <h2 class="modal-title">7-DAY SUPPLY DROP</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      <p class="justified-copy">
-        Check in to Hangar Bay 07 every day to receive escalating Alloy shipments, Orbital Blueprints, and Hyper-Weld Frenzy batteries.
-      </p>
       <div class="daily-grid">${cells}</div>
       <button id="btn-claim-daily" class="btn-primary" ${canClaim ? '' : 'disabled'}>
-        ${canClaim ? `CLAIM ${DAILY_REWARDS[curIdx].title.toUpperCase()} REWARD` : 'COME BACK TOMORROW'}
+        ${canClaim ? `CLAIM DAY ${DAILY_REWARDS[curIdx].day}!` : 'CLAIMED TODAY'}
       </button>
     `);
 
@@ -838,28 +873,24 @@ export class AppController {
       const prog = Math.min(a.target, this.engine.getAchievementProgress(a.metric));
       const claimed = this.engine.state.claimedAchievements.includes(a.id);
       const ready = !claimed && prog >= a.target;
+      const tileClass = claimed ? 'locked' : ready ? 'green' : '';
       return `
-        <div class="card-compact" style="margin-bottom:6px;">
-          <div style="flex:1; min-width:0;">
-            <div class="upg-head">
-              <span class="upg-name">${a.name}</span>
-              <span class="upg-stat">${prog}/${a.target}</span>
-            </div>
-            <p class="card-desc">${a.description}</p>
-          </div>
-          <button class="buy-btn ${claimed ? '' : 'green'}" data-ach="${a.id}" ${ready ? '' : 'disabled'}>
+        <div class="collector-tile ${tileClass}">
+          <div class="tile-ribbon">${a.name}</div>
+          <img class="tile-icon-md" src="./assets/ui/icon_trophy.png" alt="Trophy" />
+          <div class="tile-stat-chip">${prog} / ${a.target}</div>
+          <button class="buy-btn ${claimed ? '' : 'green'} tile-buy-btn" data-ach="${a.id}" ${ready ? '' : 'disabled'}>
             <span>${claimed ? 'DONE' : `+${a.rewardBlueprints} BP`}</span>
-            <span class="buy-sub">${claimed ? 'CLAIMED' : ready ? 'CLAIM' : 'LOCKED'}</span>
           </button>
         </div>`;
     }).join('');
 
     this.openModal(`
       <div class="modal-header">
-        <h2 class="modal-title">Hangar Achievements</h2>
+        <h2 class="modal-title">TROPHY HALL</h2>
         <button class="modal-close" aria-label="Close">✕</button>
       </div>
-      ${items}
+      <div class="grid-2">${items}</div>
     `);
 
     this.elModalCard.querySelectorAll<HTMLButtonElement>('button[data-ach]').forEach((b) => {
@@ -962,34 +993,44 @@ export class AppController {
   }
 
   /* =========================================================
-     3-STEP INTERACTIVE ONBOARDING
+     3-STEP LIVE VISUAL INTERACTIVE ONBOARDING (ZERO TEXT WALL!)
      ========================================================= */
   private renderOnboarding(): void {
     const steps = [
       {
-        title: 'Welcome to Hangar Bay 07',
-        body: 'Tap anywhere on the sunlit mecha bay to fire manual arc welds and build your Overclock Combo multiplier up to 5x! Watch your Scout MK-I assemble visibly across 6 mechanical stages.',
-        cta: 'Next: Hangar Automation',
+        img: './assets/ui/icon_welder.png',
+        title: 'TAP MECHA TO WELD!',
+        sub: 'Hit 65–94% Heat = 5x CRIT!',
+        cta: 'NEXT →',
       },
       {
-        title: 'Upgrade & Hit Milestone Spikes',
-        body: 'Invest Alloy Credits in Welding Arms, Cargo Drones, and your Conveyor Belt below. Every Lv.10, 25, 50, and 100 unlocks explosive 2x–3x output spikes and deploys extra units right inside the bay!',
-        cta: 'Next: Dramatic Launch Payouts',
+        img: './assets/ui/icon_drone.png',
+        title: 'UPGRADE BAY UNITS!',
+        sub: 'Lv.10 / 25 / 50 = 2x–3x SPIKE!',
+        cta: 'NEXT →',
       },
       {
-        title: 'Launch, Spot Hotspots & Prestige',
-        body: 'At 100%, the armored blast doors slide open and your finished mecha rockets into orbit for a huge Alloy payout! Tap glowing Hotspots (+10% burst) and Supply Air-Drop Drones whenever they appear.',
-        cta: 'Start Forging!',
+        img: './assets/ui/icon_rocket.png',
+        title: 'IGNITE & BEAT RUSH!',
+        sub: '+25% Perfect · 3x Rush Bonus!',
+        cta: 'PLAY!',
       },
     ];
     const step = steps[this.onboardingStep];
+    const dots = [0, 1, 2]
+      .map((i) => `<span class="onb-dot ${i <= this.onboardingStep ? 'active' : ''}"></span>`)
+      .join('');
+
     this.elOnboarding.classList.remove('hidden');
     this.elOnboarding.innerHTML = `
-      <div class="onboarding-card">
-        <span class="onb-step-pill">BRIEFING ${this.onboardingStep + 1} / 3</span>
-        <h2 class="modal-title" style="margin-bottom:8px;">${step.title}</h2>
-        <p class="justified-copy">${step.body}</p>
-        <button id="onb-next" class="btn-primary">${step.cta}</button>
+      <div class="onb-live-banner">
+        <img class="onb-hero-img" src="${step.img}" alt="Tip" />
+        <div>
+          <div class="onb-headline">${step.title}</div>
+          <div class="onb-subline">${step.sub}</div>
+          <div class="onb-dots">${dots}</div>
+        </div>
+        <button id="onb-next" class="buy-btn">${step.cta}</button>
       </div>
     `;
     document.getElementById('onb-next')!.onclick = () => {

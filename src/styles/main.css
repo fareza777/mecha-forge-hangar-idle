@@ -18,8 +18,13 @@
 
   /* 3D Blender-Baked Light GUI Assets */
   --img-hud-pill: url('/assets/gui/hud_pill_light.png');
+  --img-hud-visor: url('/assets/gui/hud_visor_light.png');
   --img-panel-card: url('/assets/gui/panel_card_light.png');
   --img-panel-ready: url('/assets/gui/panel_card_ready.png');
+  --img-tile-blue: url('/assets/gui/tile_blue_light.png');
+  --img-tile-orange: url('/assets/gui/tile_orange_light.png');
+  --img-tile-green: url('/assets/gui/tile_green_light.png');
+  --img-tile-locked: url('/assets/gui/tile_locked.png');
   --img-icon-sq: url('/assets/gui/btn_icon_sq_light.png');
   --img-tab-active: url('/assets/gui/tab_active.png');
   --img-tab-idle: url('/assets/gui/tab_idle.png');
@@ -41,8 +46,13 @@
 
   /* 3D Blender-Baked Dark Gunmetal GUI Assets */
   --img-hud-pill: url('/assets/gui/hud_pill_dark.png');
+  --img-hud-visor: url('/assets/gui/hud_visor_dark.png');
   --img-panel-card: url('/assets/gui/panel_card_dark.png');
   --img-panel-ready: url('/assets/gui/panel_card_ready.png');
+  --img-tile-blue: url('/assets/gui/tile_blue_dark.png');
+  --img-tile-orange: url('/assets/gui/tile_orange_light.png');
+  --img-tile-green: url('/assets/gui/tile_green_light.png');
+  --img-tile-locked: url('/assets/gui/tile_locked_dark.png');
   --img-icon-sq: url('/assets/gui/btn_icon_sq_dark.png');
   --img-tab-active: url('/assets/gui/tab_active_dark.png');
   --img-tab-idle: url('/assets/gui/tab_idle_dark.png');
@@ -345,17 +355,17 @@ body,
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
 }
 
-/* 3D-Framed Active Mecha Console & Objective Banner */
+/* Sculpted 3D Sloped Cockpit Visor Console */
 .bay-status-strip {
   position: absolute;
-  top: 56px;
-  left: 8px;
-  right: 8px;
-  background: var(--img-panel-card) center / 100% 100% no-repeat;
-  padding: 11px 18px 11px;
+  top: 52px;
+  left: 6px;
+  right: 6px;
+  background: var(--img-hud-visor) center / 100% 100% no-repeat;
+  padding: 10px 26px 12px;
   pointer-events: none;
   z-index: 9;
-  filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.25));
+  filter: drop-shadow(0 5px 10px rgba(15, 23, 42, 0.28));
 }
 
 .bay-title-row {
@@ -810,7 +820,15 @@ body,
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg-panel);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(15, 23, 42, 0.03),
+      rgba(15, 23, 42, 0.03) 8px,
+      transparent 8px,
+      transparent 16px
+    ),
+    var(--bg-panel);
 }
 
 .dock-tabs {
@@ -1297,18 +1315,318 @@ body,
   display: none !important;
 }
 
+/* =========================================
+   V2 VISUAL-FIRST GRIDS, COLLECTOR CARDS & LIVE ONBOARDING
+   ========================================= */
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+/* Sculpted 3D Collector Tile (Tech, Codex, Bots, Achievements) */
+.collector-tile {
+  background: var(--img-tile-blue) center / 100% 100% no-repeat;
+  padding: 10px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.2));
+  position: relative;
+}
+
+.collector-tile.orange {
+  background-image: var(--img-tile-orange);
+  color: #0f172a;
+}
+
+.collector-tile.green {
+  background-image: var(--img-tile-green);
+  color: #0f172a;
+}
+
+.collector-tile.locked {
+  background-image: var(--img-tile-locked);
+}
+
+.tile-ribbon {
+  width: 100%;
+  font-family: 'Russo One', 'Chakra Petch', sans-serif;
+  font-size: 13px;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.78);
+  padding: 1px 4px 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tile-art-wrap {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(56, 189, 248, 0) 72%);
+}
+
+.collector-tile.orange .tile-art-wrap {
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.28) 0%, rgba(249, 115, 22, 0) 72%);
+}
+
+.tile-art-lg {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.28));
+}
+
+.collector-tile.locked .tile-art-lg {
+  filter: brightness(0.14) contrast(1.4);
+}
+
+.tile-lock-badge {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.tile-icon-md {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  margin: 2px 0;
+}
+
+.tile-stat-chip {
+  font-family: 'Russo One', 'Chakra Petch', sans-serif;
+  font-size: 13px;
+  color: var(--accent-blue);
+  background: rgba(37, 99, 235, 0.12);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+
+.collector-tile.orange .tile-stat-chip,
+.collector-tile.green .tile-stat-chip {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.1);
+}
+
+.tile-mini-meta {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.collector-tile.orange .tile-mini-meta,
+.collector-tile.green .tile-mini-meta {
+  color: #334155;
+}
+
+.tile-buy-btn {
+  width: 100%;
+  height: 38px;
+  min-width: 0;
+  font-size: 14px;
+  padding: 2px 6px;
+}
+
+/* Bot Showcase Mini Tiles (3-Column Roster) */
+.bot-tile {
+  padding: 8px 6px 10px;
+  gap: 3px;
+}
+
+.bot-tile .tile-ribbon {
+  font-size: 11px;
+  padding-bottom: 3px;
+}
+
+.bot-tile .tile-icon-md {
+  width: 54px;
+  height: 54px;
+}
+
+.bot-skill-pill {
+  font-family: 'Russo One', 'Chakra Petch', sans-serif;
+  font-size: 11px;
+  color: #ffffff;
+  background: #0f172a;
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+/* Branch Filter Pills with 3D Icons */
+.branch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+}
+
+.branch-pill img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+/* Visual Illustrated Daily Reward Tiles */
+.daily-tile {
+  background: var(--img-tile-blue) center / 100% 100% no-repeat;
+  padding: 8px 5px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+}
+
+.daily-tile.current {
+  background-image: var(--img-tile-orange);
+  color: #0f172a;
+  filter: drop-shadow(0 0 10px rgba(249, 115, 22, 0.85));
+}
+
+.daily-tile.claimed {
+  opacity: 0.5;
+}
+
+.daily-tile.day7 {
+  grid-column: span 2;
+  background-image: var(--img-tile-green);
+  color: #0f172a;
+}
+
+.daily-ico {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+
+/* Live Non-Blocking Interactive Onboarding Banner (NO Full-Text Modal!) */
+.onboarding-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+  background: transparent;
+  backdrop-filter: none;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 12px 12px calc(18px + var(--native-safe-bottom) + var(--ad-banner-height));
+}
+
+.onb-live-banner {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 420px;
+  background: var(--img-panel-ready) center / 100% 100% no-repeat;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  color: #0f172a;
+  filter: drop-shadow(0 10px 24px rgba(15, 23, 42, 0.48));
+  animation: onbBounce 1.8s ease-in-out infinite;
+}
+
+@keyframes onbBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.onb-hero-img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.25));
+}
+
+.onb-headline {
+  font-family: 'Russo One', 'Chakra Petch', sans-serif;
+  font-size: 16px;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.onb-subline {
+  margin-top: 3px;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: #b45309;
+}
+
+.onb-dots {
+  display: flex;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.onb-dot {
+  width: 16px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.22);
+}
+
+.onb-dot.active {
+  background: #ea580c;
+}
+
+/* Visual Hero Banner Card inside Shop / Offline / Airdrop */
+.hero-offer-card {
+  background: var(--img-panel-ready) center / 100% 100% no-repeat;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  color: #0f172a;
+}
+
+.hero-offer-card.blue-card {
+  background-image: var(--img-panel-card);
+  color: var(--text-main);
+}
+
+.hero-offer-ico {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+
 @media (max-height: 780px) {
   .diorama-zone {
     flex: 0 0 57%;
     min-height: 280px;
   }
   .bay-status-strip {
-    top: 52px;
-    padding: 8px 14px 8px;
+    top: 50px;
+    padding: 8px 22px 10px;
   }
   .diorama-left-rail,
   .diorama-right-rail {
-    top: 136px;
+    top: 134px;
   }
   .upgrade-row {
     padding: 8px 11px;
