@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "skylight": {
+    "x": 0.1792,
+    "y": 0.0664,
+    "w": 0.6417,
+    "h": 0.1211
+  },
+  "mecha": {
+    "frameW": 440,
+    "frameH": 420,
+    "footAnchorY": 406,
+    "classes": [
+      "scout",
+      "strider",
+      "vanguard",
+      "siege",
+      "titan",
+      "dreadnought"
+    ]
+  },
+  "weldingArm": {
+    "frames": 4,
+    "frameW": 220,
+    "frameH": 180
+  },
+  "cargoDrone": {
+    "frames": 4,
+    "frameW": 192,
+    "frameH": 148
+  },
+  "thrusterFlame": {
+    "frames": 4,
+    "frameW": 160,
+    "frameH": 260
+  },
+  "airdropDrone": {
+    "frames": 4,
+    "frameW": 200,
+    "frameH": 176
+  },
+  "conveyorParts": {
+    "frames": 4,
+    "frameW": 80,
+    "frameH": 80
+  },
+  "engineerBots": {
+    "frames": 3,
+    "frameW": 128,
+    "frameH": 128,
+    "names": [
+      "sparky",
+      "magneto",
+      "vulcan"
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mecha Forge: Hangar Idle</string>
+    <string name="title_activity_main">Mecha Forge: Hangar Idle</string>
+    <string name="package_name">com.f7developer.mechaforge</string>
+    <string name="custom_url_scheme">com.f7developer.mechaforge</string>
+</resources>

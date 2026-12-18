@@ -1,0 +1,27 @@
+{
+  "name": "mecha-forge-hangar-idle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mecha Forge: Hangar Idle — Full-animation 2D portrait idle game by F7 Developer",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "tsc && vite build",
+    "preview": "vite preview --port 4173",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/haptics": "^6.0.2",
+    "@capacitor/preferences": "^6.0.2",
+    "@capacitor/share": "^6.0.3",
+    "@capacitor/status-bar": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.5"
+  }
+}

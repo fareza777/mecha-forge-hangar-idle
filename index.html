@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#F4F6F9" />
+    <title>Mecha Forge: Hangar Idle</title>
+    <link rel="icon" type="image/png" href="./assets/ui/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <!-- DUAL SPLASH SCREEN #1: GAME TITLE SPLASH -->
+      <div id="splash-game" class="splash-screen splash-game active" aria-label="Mecha Forge Title Splash">
+        <img class="splash-key-art" src="./assets/bg/title_splash_art.png" alt="Mecha Forge Hangar" />
+        <div class="splash-game-overlay">
+          <div class="splash-title-lockup">
+            <span class="splash-kicker">ORBITAL BAY 07</span>
+            <h1 class="splash-main-title">MECHA FORGE</h1>
+            <div class="splash-sub-badge">HANGAR IDLE</div>
+          </div>
+          <div class="splash-loader-box">
+            <div class="splash-bar-track">
+              <div id="splash-load-fill" class="splash-bar-fill" style="width: 12%"></div>
+            </div>
+            <div id="splash-load-text" class="splash-load-text">CALIBRATING WELDING ARMS... 12%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DUAL SPLASH SCREEN #2: OFFICIAL F7 DEVELOPER BRAND VIDEO -->
+      <div id="splash-f7" class="splash-screen splash-f7" aria-label="F7 Developer Brand Splash">
+        <video
+          id="f7-splash-video"
+          class="f7-video"
+          muted
+          playsinline
+          preload="auto"
+          poster="./assets/brand/f7_splash_final_frame.png"
+        >
+          <source src="./assets/brand/f7_splash_portrait_silent.webm" type="video/webm" />
+          <source src="./assets/brand/f7_splash_portrait_silent.mp4" type="video/mp4" />
+        </video>
+        <div class="splash-skip-hint">Tap to continue</div>
+      </div>
+
+      <!-- MAIN GAME PORTRAIT SHELL -->
+      <div id="game-shell" class="game-shell">
+        <!-- TOP 65%: LIVE ANIMATED 2D MECHA HANGAR DIORAMA -->
+        <section class="diorama-zone" aria-label="Mecha Hangar Bay">
+          <canvas id="hangar-canvas"></canvas>
+
+          <!-- Top Slim HUD Bar -->
+          <header class="hud-top">
+            <div class="currency-group">
+              <div class="currency-pill" id="hud-alloy-pill" title="Alloy Credits">
+                <img src="./assets/ui/icon_alloy.png" alt="Alloy" class="hud-icon" />
+                <div class="currency-text">
+                  <span id="hud-alloy" class="currency-val">0</span>
+                  <span id="hud-wps" class="currency-sub">2.0 WU/s</span>
+                </div>
+              </div>
+              <div class="currency-pill bp-pill" id="hud-bp-pill" title="Orbital Blueprints">
+                <img src="./assets/ui/icon_blueprint.png" alt="BP" class="hud-icon" />
+                <div class="currency-text">
+                  <span id="hud-bp" class="currency-val">0</span>
+                  <span class="currency-sub">BLUEPRINTS</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="hud-actions">
+              <button class="icon-btn" id="btn-daily" title="7-Day Daily Rewards" aria-label="Daily Rewards">
+                <span class="ico-glyph">🎁</span>
+                <span id="badge-daily" class="dot-badge hidden">!</span>
+              </button>
+              <button class="icon-btn" id="btn-achievements" title="Achievements" aria-label="Achievements">
+                <img src="./assets/ui/icon_trophy.png" alt="Achievements" class="btn-img-ico" />
+                <span id="badge-ach" class="dot-badge hidden">0</span>
+              </button>
+              <button class="icon-btn" id="btn-shop" title="Boosts & Remove Ads" aria-label="Shop">
+                <span class="ico-glyph">⚡</span>
+              </button>
+              <button class="icon-btn" id="btn-settings" title="Settings & About" aria-label="Settings">
+                <span class="ico-glyph">⚙</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Active Mecha Stage & Overclock Bar -->
+          <div class="bay-status-strip">
+            <div class="bay-title-row">
+              <div class="bay-mecha-name">
+                <span id="bay-class-name">Scout MK-I</span>
+                <span id="bay-stage-label" class="bay-stage-tag">Stage 0/5 · Empty Frame</span>
+              </div>
+              <div id="bay-payout-tag" class="bay-payout-tag">+160 Alloy</div>
+            </div>
+            <div class="stage-bar-wrap">
+              <div id="bay-progress-fill" class="stage-bar-fill" style="width: 0%"></div>
+              <div class="stage-segments">
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <span id="bay-progress-pct" class="stage-pct-label">0%</span>
+            </div>
+          </div>
+
+          <!-- Left-side Active Buff Chips & Overclock Combo -->
+          <div class="diorama-left-rail">
+            <div id="combo-pill" class="combo-pill">
+              <div class="combo-head">
+                <span class="combo-title">OVERCLOCK</span>
+                <span id="combo-mult" class="combo-mult">1x</span>
+              </div>
+              <div class="combo-track">
+                <div id="combo-fill" class="combo-fill" style="width: 0%"></div>
+              </div>
+            </div>
+            <div id="active-buffs" class="active-buffs"></div>
+          </div>
+
+          <!-- Right-side Specialist Engineer Bots & Quick Boost Rail -->
+          <div class="diorama-right-rail">
+            <div id="bot-skills-rail" class="bot-skills-rail"></div>
+            <button id="btn-ad-boost" class="quick-boost-btn" title="Watch Rewarded Ad for 2x Speed">
+              <span class="qb-top">2x BOOST</span>
+              <span class="qb-sub">10m AD</span>
+            </button>
+            <button id="btn-ad-launch" class="quick-boost-btn launch-btn" title="Instant Launch via Rewarded Ad">
+              <span class="qb-top">LAUNCH</span>
+              <span class="qb-sub">INSTANT</span>
+            </button>
+          </div>
+
+          <!-- Toast Banner -->
+          <div id="toast-host" class="toast-host"></div>
+        </section>
+
+        <!-- BOTTOM 35%: COMPACT TABBED CONTROL DOCK -->
+        <section class="control-dock" aria-label="Hangar Controls">
+          <nav class="dock-tabs" role="tablist">
+            <button class="dock-tab active" data-tab="upgrades" role="tab">
+              <span>Upgrades</span>
+            </button>
+            <button class="dock-tab" data-tab="tech" role="tab">
+              <span>Tech Tree</span>
+              <span id="badge-prestige" class="tab-pill hidden">BP</span>
+            </button>
+            <button class="dock-tab" data-tab="contracts" role="tab">
+              <span>Contracts</span>
+              <span id="badge-contracts" class="tab-pill hidden">0</span>
+            </button>
+            <button class="dock-tab" data-tab="codex" role="tab">
+              <span>Codex</span>
+            </button>
+          </nav>
+
+          <div id="dock-body" class="dock-body"></div>
+        </section>
+
+        <!-- SAFE-AREA BANNER RESERVE (for AdMob Banner above Android Nav Bar) -->
+        <div id="ad-banner-spacer" class="ad-banner-spacer" aria-hidden="true"></div>
+      </div>
+
+      <!-- MODAL OVERLAY CONTAINER -->
+      <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div id="modal-card" class="modal-card"></div>
+      </div>
+
+      <!-- 3-STEP INTERACTIVE ONBOARDING OVERLAY -->
+      <div id="onboarding-overlay" class="onboarding-overlay hidden"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
