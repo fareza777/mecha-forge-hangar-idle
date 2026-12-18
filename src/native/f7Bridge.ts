@@ -14,6 +14,7 @@ interface F7NativePlugin {
   purchaseRemoveAds(): Promise<{ purchased: boolean; message?: string }>;
   restorePurchases(): Promise<{ removeAdsOwned: boolean; message?: string }>;
   rateApp(): Promise<void>;
+  setSystemBarsTheme(options: { dark: boolean; backgroundColor?: string }): Promise<void>;
   getSafeAreaInsets(): Promise<{ top: number; bottom: number; bannerHeightPx: number }>;
 }
 
@@ -23,14 +24,31 @@ export class F7NativeBridge {
   public readonly isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   private bannerHeightPx = 0;
 
-  public async init(removeAdsOwned: boolean, theme: ThemeMode, onPauseSave: () => void): Promise<void> {
-    this.applyThemeChrome(theme);
-
+  public async initCore(theme: ThemeMode, onPauseSave: () => void): Promise<void> {
+    document.documentElement.setAttribute('data-theme', theme);
     if (this.isNativeAndroid) {
       App.addListener('appStateChange', ({ isActive }) => {
         if (!isActive) onPauseSave();
       });
+      // Keep crisp dark system bars during Dual Splash Screens (#07060C)
+      await this.setSplashSystemBars();
+    }
+  }
 
+  public async setSplashSystemBars(): Promise<void> {
+    if (!this.isNativeAndroid) return;
+    try {
+      await F7Native.setSystemBarsTheme({ dark: true, backgroundColor: '#07060C' });
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Called right AFTER Dual Splash Screens finish so splash is 100% pure & ad-free! */
+  public async initPostSplash(removeAdsOwned: boolean, theme: ThemeMode): Promise<void> {
+    this.applyThemeChrome(theme);
+
+    if (this.isNativeAndroid) {
       try {
         const insets = await F7Native.getSafeAreaInsets();
         this.applyInsets(insets.top, insets.bottom, removeAdsOwned ? 0 : insets.bannerHeightPx);
@@ -46,19 +64,21 @@ export class F7NativeBridge {
         this.updateBannerSpacer(0);
       }
     } else {
-      // Web preview: keep layout crisp with zero fake ad bar unless testing
       this.updateBannerSpacer(0);
     }
   }
 
   public applyThemeChrome(theme: ThemeMode): void {
     document.documentElement.setAttribute('data-theme', theme);
+    const isDark = theme === 'dark';
+    const barColor = isDark ? '#080D18' : '#CFD8E3';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0F172A' : '#F4F6F9');
+    if (meta) meta.setAttribute('content', barColor);
 
     if (this.isNativeAndroid) {
-      void StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light }).catch(() => {});
-      void StatusBar.setBackgroundColor({ color: theme === 'dark' ? '#0F172A' : '#F4F6F9' }).catch(() => {});
+      void F7Native.setSystemBarsTheme({ dark: isDark, backgroundColor: barColor }).catch(() => {});
+      void StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light }).catch(() => {});
+      void StatusBar.setBackgroundColor({ color: barColor }).catch(() => {});
     }
   }
 

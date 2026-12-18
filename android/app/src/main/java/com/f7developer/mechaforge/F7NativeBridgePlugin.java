@@ -2,17 +2,21 @@ package com.f7developer.mechaforge;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.android.billingclient.api.AcknowledgePurchaseParams;
 import com.android.billingclient.api.BillingClient;
@@ -447,6 +451,32 @@ public class F7NativeBridgePlugin extends Plugin implements PurchasesUpdatedList
                 activity.startActivity(new Intent(Intent.ACTION_VIEW,
                     Uri.parse("https://play.google.com/store/apps/details?id=" + pkg)));
             }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setSystemBarsTheme(PluginCall call) {
+        boolean isDark = Boolean.TRUE.equals(call.getBoolean("dark", false));
+        String bgHex = call.getString("backgroundColor", isDark ? "#080D18" : "#CFD8E3");
+        Activity activity = getActivity();
+        if (activity != null) {
+            activity.runOnUiThread(() -> {
+                Window window = activity.getWindow();
+                int color = Color.parseColor(bgHex);
+                window.setStatusBarColor(color);
+                window.setNavigationBarColor(color);
+                WindowInsetsControllerCompat controller =
+                    WindowCompat.getInsetsController(window, window.getDecorView());
+                if (controller != null) {
+                    // Light mode -> dark crisp icons on light bar; Dark mode -> white icons on dark bar!
+                    controller.setAppearanceLightStatusBars(!isDark);
+                    controller.setAppearanceLightNavigationBars(!isDark);
+                }
+                if (bannerContainer != null) {
+                    bannerContainer.setBackgroundColor(isDark ? 0xFF080D18 : 0xFFCFD8E3);
+                }
+            });
         }
         call.resolve();
     }

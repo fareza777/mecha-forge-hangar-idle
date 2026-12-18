@@ -253,20 +253,20 @@ body,
   pointer-events: auto;
 }
 
-/* 3D Blender-Baked HUD Currency Capsules */
+/* 3D Blender-Baked HUD Currency Capsules (Responsive for 360dp+ phones) */
 .currency-pill {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: var(--img-hud-pill) center / 100% 100% no-repeat;
-  padding: 6px 14px 7px 9px;
-  min-height: 48px;
+  padding: 5px 11px 6px 7px;
+  min-height: 44px;
   filter: drop-shadow(0 3px 5px rgba(15, 23, 42, 0.28));
 }
 
 .hud-icon {
-  width: 32px;
-  height: 32px;
+  width: clamp(24px, 7.2vw, 31px);
+  height: clamp(24px, 7.2vw, 31px);
   object-fit: contain;
 }
 
@@ -278,7 +278,7 @@ body,
 
 .currency-val {
   font-family: 'Russo One', 'Chakra Petch', sans-serif;
-  font-size: 19px;
+  font-size: clamp(15px, 4.6vw, 19px);
   color: var(--text-main);
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
 }
@@ -292,18 +292,18 @@ body,
   font-size: 11px;
   font-weight: 700;
   color: var(--accent-cyan);
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 .bp-pill .currency-val {
   color: var(--accent-blue);
 }
 
-/* 3D Blender-Baked Square Tactile Icon Switches */
+/* 3D Blender-Baked Square Tactile Icon Switches (Responsive for 360dp+) */
 .icon-btn {
   position: relative;
-  width: 44px;
-  height: 44px;
+  width: clamp(36px, 10.4vw, 44px);
+  height: clamp(36px, 10.4vw, 44px);
   border: none;
   background: var(--img-icon-sq) center / 100% 100% no-repeat;
   display: flex;
@@ -320,8 +320,8 @@ body,
 }
 
 .btn-img-ico {
-  width: 28px;
-  height: 28px;
+  width: clamp(22px, 6.6vw, 28px);
+  height: clamp(22px, 6.6vw, 28px);
   object-fit: contain;
 }
 
@@ -1150,16 +1150,16 @@ body,
 .onboarding-card {
   width: 100%;
   max-width: 420px;
-  max-height: 85dvh;
+  max-height: 84dvh;
   overflow-y: auto;
   background: var(--bg-card-inner);
   border-style: solid;
-  border-width: 24px;
+  border-width: 20px;
   border-image-source: var(--img-modal-frame);
   border-image-slice: 54 fill;
   border-image-repeat: stretch;
   color: var(--text-main);
-  padding: 6px 8px;
+  padding: 6px 6px;
   filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.55));
 }
 
@@ -1192,9 +1192,11 @@ body,
 
 .justified-copy {
   font-size: 14px;
-  line-height: 1.52;
+  line-height: 1.5;
   color: var(--text-muted);
   text-align: justify;
+  text-align-last: left;
+  hyphens: auto;
   margin: 0 0 12px;
 }
 
@@ -1293,4 +1295,22 @@ body,
 
 .hidden {
   display: none !important;
+}
+
+@media (max-height: 780px) {
+  .diorama-zone {
+    flex: 0 0 57%;
+    min-height: 280px;
+  }
+  .bay-status-strip {
+    top: 52px;
+    padding: 8px 14px 8px;
+  }
+  .diorama-left-rail,
+  .diorama-right-rail {
+    top: 136px;
+  }
+  .upgrade-row {
+    padding: 8px 11px;
+  }
 }

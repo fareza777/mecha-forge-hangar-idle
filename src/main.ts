@@ -17,10 +17,13 @@ async function runSequentialDualSplash(loadPromise: Promise<unknown>): Promise<v
     skipGameSplash = true;
   });
 
+  // Wait for 2 animation frames so Android WebView actually paints Splash #1 before counting hold time!
+  await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+
   const minTitleHold = new Promise<void>((resolve) => {
     const start = performance.now();
     const check = () => {
-      if (skipGameSplash || performance.now() - start >= 1600) resolve();
+      if (skipGameSplash || performance.now() - start >= 1850) resolve();
       else requestAnimationFrame(check);
     };
     requestAnimationFrame(check);
@@ -78,8 +81,8 @@ async function bootstrap(): Promise<void> {
       pct < 100 ? `LOADING HANGAR ASSETS... ${pct}%` : 'BAY 07 ONLINE — READY!';
   });
 
-  // Start native bridge & theme immediately so window chrome matches Light Mode default
-  void f7Bridge.init(engine.state.removeAdsOwned, engine.state.settings.theme, () => {
+  // Keep system bars dark & ad-free during Dual Splash Screens
+  void f7Bridge.initCore(engine.state.settings.theme, () => {
     engine.saveNow();
   });
 
@@ -109,6 +112,9 @@ async function bootstrap(): Promise<void> {
   );
 
   const [assets] = await Promise.all([assetsPromise, runSequentialDualSplash(assetsPromise)]);
+
+  // Now that Dual Splash Screens finished, apply Light/Dark system bar chrome & attach SafeArea AdMob Banner!
+  await f7Bridge.initPostSplash(engine.state.removeAdsOwned, engine.state.settings.theme);
 
   // Boot 60 FPS Animated Hangar Diorama & UI Controller
   const canvas = document.getElementById('hangar-canvas') as HTMLCanvasElement;
