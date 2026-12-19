@@ -24,7 +24,7 @@ for d in (
 
 
 def export_playstore_icon_and_android_mipmaps():
-    icon_src = sorted(glob.glob(os.path.join(BRAIN_DIR, "playstore_icon_hero*.jpg")))[-1]
+    icon_src = sorted(glob.glob(os.path.join(BRAIN_DIR, "mecha_forge_app_icon*.jpg")))[-1]
     im = Image.open(icon_src).convert("RGBA")
 
     # 1. Official Google Play 512x512 Hi-Res App Icon PNG (full-bleed, zero alpha corners per Play Store spec!)
@@ -70,7 +70,7 @@ def export_playstore_icon_and_android_mipmaps():
 
 def stage_remotion_assets():
     # Copy Nano Banana Feature Banner raw key art
-    banner_src = sorted(glob.glob(os.path.join(BRAIN_DIR, "playstore_banner_art*.jpg")))[-1]
+    banner_src = sorted(glob.glob(os.path.join(BRAIN_DIR, "mecha_forge_feature_banner*.jpg")))[-1]
     Image.open(banner_src).convert("RGB").resize((1920, 1080), Image.Resampling.LANCZOS).save(
         os.path.join(REMOTION_PUB, "assets", "banner_key_art.jpg"), quality=94
     )
