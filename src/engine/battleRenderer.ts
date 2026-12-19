@@ -84,9 +84,10 @@ export class BattleArenaRenderer {
   }
 
   /**
-   * 60 FPS Spine-Style 2D Articulated Rig Renderer for our Hyper-Detailed Nano Banana Mechas!
-   * Every limb (legs, torso, arms, head) moves with continuous damped-spring physics,
-   * aiming elevation, recoil kickback, booster hover, and hit-stagger — ZERO stiff cutouts!
+   * 60 FPS Spine-Style 2D Articulated 3/4 Side-Combat Rig Renderer!
+   * All rig parts are cylindrically 3/4-turned to face RIGHT (+X); for enemies/bosses
+   * we cleanly mirror scale(-1, 1) so BOTH sides genuinely face EACH OTHER in heroic
+   * 3/4 anime combat stance — never staring awkwardly forward at the camera!
    */
   private drawArticulatedMecha(
     ctx: CanvasRenderingContext2D,
@@ -94,77 +95,94 @@ export class BattleArenaRenderer {
     cx: number,
     footY: number,
     drawH: number,
-    pose: RigPose
+    pose: RigPose,
+    weaponImg?: HTMLImageElement
   ): void {
     const scale = drawH / 210;
     const drawW = 220 * scale;
-    const f = pose.facing; // 1 = right, -1 = left
+    const f = pose.facing; // +1 = Player facing RIGHT, -1 = Enemy/Boss facing LEFT
 
-    // Continuous 60 FPS biomechanical motion curves
     const breathe = Math.sin(pose.phase * 3.8) * 2.2;
     const stride = Math.sin(pose.phase * 5.2);
     const hoverBob = pose.hovering ? Math.sin(pose.phase * 4.5) * 6 : Math.abs(stride) * -3.0;
     const stagger = pose.hitFlash;
 
-    // Whole-body dynamic combat lean (leans forward into battle, whips back on hit/recoil!)
-    const bodyLean = f * (0.09 + pose.dash * 0.16 - pose.recoil * 0.08 - stagger * 0.18);
+    // Unified local space (+X = forward toward opponent!)
+    const bodyLean = 0.10 + pose.dash * 0.16 - pose.recoil * 0.08 - stagger * 0.20;
 
-    // Helper: draw one rig PNG (220x210) rotating around its exact socket pivot (px, py)
-    const drawBone = (img: HTMLImageElement, px: number, py: number, angleRad: number, ox = 0, oy = 0) => {
+    const drawBone = (
+      img: HTMLImageElement,
+      px: number,
+      py: number,
+      angleRad: number,
+      ox = 0,
+      oy = 0,
+      sx = 1.0
+    ) => {
       ctx.save();
       ctx.translate((px - 110 + ox) * scale, (py - 203 + oy) * scale);
       ctx.rotate(angleRad);
+      if (sx !== 1.0) ctx.scale(sx, 1);
       ctx.drawImage(img, -px * scale, -py * scale, drawW, drawH);
       ctx.restore();
     };
 
     ctx.save();
     ctx.translate(cx, footY + hoverBob);
+    ctx.scale(f, 1); // Mirror cleanly so Enemies/Bosses face LEFT toward our Squad!
     if (stagger > 0.15) {
       ctx.filter = `brightness(${1 + stagger * 0.9})`;
     }
     ctx.rotate(bodyLean);
 
-    // Compute leg angles: heroic flight-tuck when hovering, weighty combat brace/stride on road!
-    const legLAng = pose.hovering
-      ? f * -0.18 + Math.sin(pose.phase * 3.5) * 0.06
-      : stride * 0.13 - pose.dash * f * 0.22;
-    const legRAng = pose.hovering
-      ? f * -0.32 + Math.cos(pose.phase * 3.5) * 0.06
-      : -stride * 0.13 + pose.dash * f * 0.12;
-
-    // Firing arm raises dynamically to aim at target, then kicks back smoothly on recoil!
-    const aimRaise = -0.78 - pose.recoil * 0.36; // raises outward toward combat direction
-    const offArmSway = Math.sin(pose.phase * 3.8) * 0.08 + stagger * 0.35;
-
-    const armLAng = f === -1 ? -aimRaise : 0.18 + offArmSway;
-    const armRAng = f === 1 ? aimRaise : -0.18 - offArmSway;
+    // 3/4 Side-Combat Stance Leg Angles (rear leg stepped back, lead leg planted forward!)
+    const rearLegAng = pose.hovering
+      ? 0.24 + Math.sin(pose.phase * 3.5) * 0.06
+      : 0.16 + stride * 0.10 + pose.dash * 0.18;
+    const leadLegAng = pose.hovering
+      ? 0.04 + Math.cos(pose.phase * 3.5) * 0.06
+      : -0.15 - stride * 0.10 - pose.dash * 0.08;
 
     const torsoY = breathe + pose.recoil * 2.5;
-    const headAng = f * (-0.05 + pose.recoil * 0.07) - stagger * f * 0.24;
+    const rearArmAng = 0.24 + Math.sin(pose.phase * 3.8) * 0.07 + stagger * 0.25;
+    const leadArmAng = -0.96 - pose.recoil * 0.22 + stagger * 0.35;
+    const headAng = -0.04 + pose.recoil * 0.06 - stagger * 0.18;
 
-    // 1. Back-side Arm (drawn behind torso)
-    if (f === 1) {
-      drawBone(rig.arm_l, 81, 62, armLAng, 0, torsoY);
-    } else {
-      drawBone(rig.arm_r, 139, 62, armRAng, 0, torsoY);
-    }
+    // Mechanical dark gunmetal socket backing behind joints so ZERO air-gap can ever appear!
+    ctx.fillStyle = '#1E293B';
+    ctx.beginPath();
+    ctx.ellipse((-11) * scale, (66 - 203 + torsoY) * scale, 11 * scale, 11 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse((15) * scale, (66 - 203 + torsoY) * scale, 11 * scale, 11 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse((-6) * scale, (109 - 203) * scale, 12 * scale, 12 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse((10) * scale, (109 - 203) * scale, 12 * scale, 12 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    // 2. Articulated Legs (Left & Right pivoting cleanly from hip sockets!)
-    drawBone(rig.leg_l, 92, 107, legLAng);
-    drawBone(rig.leg_r, 128, 107, legRAng);
+    // 1. Far-Side Rear Arm (pulled INWARD +16px into the 3/4-turned left shoulder socket!)
+    drawBone(rig.arm_l, 81, 62, rearArmAng, 16, torsoY + 3, 0.88);
 
-    // 3. Armored Torso & Wings (breathing heave + subtle recoil tilt)
-    drawBone(rig.torso, 110, 102, -f * pose.recoil * 0.06, 0, torsoY);
+    // 2. Far-Side Rear Leg (pulled INWARD +10px into the 3/4-turned left hip socket!)
+    drawBone(rig.leg_l, 92, 107, rearLegAng, 10, -2, 0.90);
 
-    // 4. Head (subtle tracking nod & recoil counter-tilt)
-    drawBone(rig.head, 110, 51, headAng, 0, torsoY);
+    // 3. Near-Side Lead Leg (anchored cleanly inside right hip socket!)
+    drawBone(rig.leg_r, 128, 107, leadLegAng, -4, 0, 0.96);
 
-    // 5. Lead Firing Arm (foreground — aims forward & kicks smoothly on every shot!)
-    if (f === 1) {
-      drawBone(rig.arm_r, 139, 62, armRAng, -pose.recoil * 4, torsoY);
-    } else {
-      drawBone(rig.arm_l, 81, 62, armLAng, pose.recoil * 4, torsoY);
+    // 4. 3/4-Turned Armored Torso & Wings (sleek 0.88 horizontal foreshortening!)
+    drawBone(rig.torso, 110, 102, -pose.recoil * 0.05, 0, torsoY, 0.88);
+
+    // 5. 3/4-Turned Head (shifted +4px forward so glowing visor stares dead-on at opponent!)
+    drawBone(rig.head, 110, 51, headAng, 4, torsoY, 0.92);
+
+    // 6. Near-Side Lead Firing Arm (pulled INWARD -12px into right shoulder socket — ZERO gap!)
+    drawBone(rig.arm_r, 139, 62, leadArmAng, -12 - pose.recoil * 4, torsoY + 3, 0.94);
+
+    // 7. Equipped Weapon Held Cleanly in Lead Hand (bolted straight onto raised forearm!)
+    if (weaponImg) {
+      ctx.save();
+      ctx.translate((139 - 110 - 12 - pose.recoil * 4) * scale, (62 - 203 + torsoY + 3) * scale);
+      ctx.rotate(-pose.recoil * 0.14);
+      const wSize = drawH * 0.34;
+      ctx.drawImage(weaponImg, 14 * scale, -10 * scale, wSize, wSize);
+      ctx.restore();
     }
 
     ctx.restore();
@@ -316,15 +334,24 @@ export class BattleArenaRenderer {
         ctx.restore();
       }
 
-      // Draw 60 FPS Articulated Nano Banana Mecha!
-      this.drawArticulatedMecha(ctx, rig, cx, footY, drawH, {
-        facing: 1,
-        hovering: pos.hovering,
-        recoil,
-        hitFlash: 0,
-        dash,
-        phase: this.time + i * 1.9,
-      });
+      // Draw 60 FPS Articulated 3/4 Side-Facing Nano Banana Mecha holding Equipped Weapon!
+      const primaryWpn = this.assets.weapons[s.equippedPrimary];
+      this.drawArticulatedMecha(
+        ctx,
+        rig,
+        cx,
+        footY,
+        drawH,
+        {
+          facing: 1,
+          hovering: pos.hovering,
+          recoil,
+          hitFlash: 0,
+          dash,
+          phase: this.time + i * 1.9,
+        },
+        primaryWpn
+      );
 
       // Additive Anime Muzzle Flare at Raised Firing Hand!
       if (recoil > 0.42) {
@@ -453,10 +480,11 @@ export class BattleArenaRenderer {
         ctx.fill();
       }
 
-      // Hover Boss Thruster Flames
+      // Hover Boss Thruster Flames anchored directly to boot soles (synced with hoverBob!)
       if (isHoverBoss) {
+        const hoverBob = Math.sin(e.bobPhase * 4.5) * 6;
         const fIdx = Math.floor(this.time * 18) % tfInfo.frames;
-        const fW = drawH * 0.16;
+        const fW = drawH * 0.15;
         const fH = fW * (tfInfo.frameH / tfInfo.frameW);
         for (const side of [-1, 1]) {
           ctx.drawImage(
@@ -465,8 +493,8 @@ export class BattleArenaRenderer {
             0,
             tfInfo.frameW,
             tfInfo.frameH,
-            ex + side * drawH * 0.14 - fW * 0.5,
-            footY - 6,
+            ex + side * drawH * 0.16 - fW * 0.5,
+            footY + hoverBob - 18,
             fW,
             fH
           );
