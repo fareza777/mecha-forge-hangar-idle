@@ -3,6 +3,10 @@ node_modules/
 dist/
 releases/
 raw_assets/
+__pycache__/
+*.pyc
+marketing/remotion/out/
+marketing/video/qa_frames/
 
 # Android Build & Signing Secrets (NEVER commit keystores or passwords)
 android/.gradle/

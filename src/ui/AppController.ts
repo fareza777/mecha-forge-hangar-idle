@@ -1014,7 +1014,7 @@ export class AppController {
           </div>
         </div>
         <p class="justified-copy">
-          Mecha Forge: Hangar Idle is a 2D portrait idle simulation crafted by F7 Developer. Command automated welding gantries, deploy cargo drones, overclock your reactor conduits, and launch six distinct industrial mecha classes into orbit.
+          Mecha Forge: Hangar Idle is a high-craft 2D portrait idle &amp; action mecha game by F7 Developer. Command automated welding gantries, launch six distinct titanium mecha classes, equip modular weapons, deploy a 3-mecha squad, and crush colossal orbital bosses in real-time combat.
         </p>
         <div class="modal-btn-row">
           <button id="about-rate" class="btn-primary">Rate ★</button>

@@ -1,0 +1,20 @@
+{
+  "name": "mecha-forge-marketing-remotion",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "render:banner": "remotion still src/index.ts FeatureBanner ../playstore/feature_banner_1024x500.png --frame=0 --image-format=png",
+    "render:trailer": "remotion render src/index.ts MechaForgeTrailer ../video/MechaForge_Promo_Trailer_1080x1920.mp4 --codec=h264 --crf=18",
+    "render:trailer-landscape": "remotion render src/index.ts MechaForgeTrailerLandscape ../video/MechaForge_Promo_Trailer_1920x1080.mp4 --codec=h264 --crf=18"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.242",
+    "@remotion/cli": "^4.0.242"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.1",
+    "typescript": "^5.7.2"
+  }
+}

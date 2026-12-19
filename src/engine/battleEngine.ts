@@ -695,16 +695,18 @@ export class BattleEngine {
     this.squadHp = Math.max(0, this.squadHp - Math.round(dmg));
     if (isBattleVisible) {
       this.shakeIntensity = Math.max(this.shakeIntensity, p.style === 'boss_laser' ? 8 : 3);
-      this.floats.push({
-        x: 0.2,
-        y: 0.5,
-        vy: -0.07,
-        text: `-${formatNumber(dmg)}`,
-        color: '#F87171',
-        life: 0.75,
-        maxLife: 0.75,
-        scale: 0.95,
-      });
+      if (this.floats.length < 12) {
+        this.floats.push({
+          x: 0.5 + (Math.random() - 0.5) * 0.24,
+          y: 0.72,
+          vy: -0.07,
+          text: `-${formatNumber(dmg)}`,
+          color: '#F87171',
+          life: 0.72,
+          maxLife: 0.72,
+          scale: 0.95,
+        });
+      }
     }
 
     if (this.squadHp <= 0) {
@@ -713,7 +715,7 @@ export class BattleEngine {
       this.waveBannerTimer = 2.0;
       if (isBattleVisible) {
         audioEngine.playExplosion(true);
-        this.spawnExplosionDebris(0.2, 0.6, 20, '#F97316', true);
+        this.spawnExplosionDebris(0.5, 0.78, 20, '#F97316', true);
       }
     }
   }
@@ -744,16 +746,19 @@ export class BattleEngine {
         });
       }
       this.spawnExplosionDebris(e.xNorm, e.yNorm, heavy ? 8 : 4, isCrit ? '#FEF08A' : '#FB923C', false);
-      if (this.floats.length < 24) {
+      if (this.floats.length < 11) {
+        // Flank damage numbers to left/right of Boss so center TAP BREAK! stays 100% readable!
+        const sideSign = Math.random() < 0.5 ? -1 : 1;
+        const flankX = e.isBoss ? sideSign * (0.14 + Math.random() * 0.08) : (Math.random() - 0.5) * 0.09;
         this.floats.push({
-          x: e.xNorm + (Math.random() - 0.5) * 0.07,
-          y: e.yNorm - 0.08 + (Math.random() - 0.5) * 0.04,
-          vy: -0.11,
+          x: Math.max(0.12, Math.min(0.88, e.xNorm + flankX)),
+          y: e.yNorm - 0.10 + (Math.random() - 0.5) * 0.05,
+          vy: -0.12,
           text: isCrit ? `CRIT ${formatNumber(dmg)}!` : formatNumber(dmg),
           color: e.armorBrokenTimer > 0 ? '#38BDF8' : isCrit ? '#FACC15' : '#FFFFFF',
-          life: 0.72,
-          maxLife: 0.72,
-          scale: isCrit ? 1.28 : 0.95,
+          life: 0.68,
+          maxLife: 0.68,
+          scale: isCrit ? 1.2 : 0.92,
         });
       }
     }
