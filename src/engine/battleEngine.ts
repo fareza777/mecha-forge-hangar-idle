@@ -218,9 +218,9 @@ export class BattleEngine {
         kind: bDef.kind,
         isBoss: true,
         name: bDef.name,
-        xNorm: 1.15,
-        yNorm: 0.56,
-        targetXNorm: 0.76,
+        xNorm: 0.50,
+        yNorm: -0.14,
+        targetXNorm: 0.50, // Front-center menacing boss position!
         hp,
         maxHp: hp,
         atk,
@@ -233,8 +233,8 @@ export class BattleEngine {
         hitFlash: 0,
         bobPhase: 0,
         weakPointActive: true,
-        weakPointXOff: -0.03,
-        weakPointYOff: -0.06,
+        weakPointXOff: 0,
+        weakPointYOff: 0.02,
         weakPointTimer: 0,
       });
       this.waveEnemiesRemaining = 0;
@@ -254,23 +254,25 @@ export class BattleEngine {
     const hp = Math.round(92 * Math.pow(1.44, wave - 1) * kindHpMult);
     const atk = Math.round(10 * Math.pow(1.22, wave - 1));
 
-    const slotIdx = this.enemies.length;
-    const laneY = kind === 'walker' ? 0.69 : slotIdx % 2 === 0 ? 0.44 : 0.62;
-    const targetX = 0.68 + (slotIdx % 3) * 0.09 + (Math.random() - 0.5) * 0.04;
+    // Spread up to 3 enemies cleanly across top formation lanes (Left 0.22, Center 0.50, Right 0.78)!
+    const lanes = [0.23, 0.50, 0.77];
+    const used = this.enemies.map((en) => en.targetXNorm);
+    const chosenX = lanes.find((lx) => !used.some((ux) => Math.abs(ux - lx) < 0.14)) ?? lanes[this.enemies.length % 3];
+    const targetY = kind === 'drone' ? 0.31 : 0.37;
 
     this.enemies.push({
       id: this.nextEnemyId++,
       kind,
       isBoss: false,
-      name: kind === 'walker' ? 'Assault Walker' : kind === 'gunship' ? 'Rogue Gunship' : 'Scout Drone',
-      xNorm: 1.12,
-      yNorm: laneY,
-      targetXNorm: Math.min(0.88, targetX),
+      name: kind === 'walker' ? 'Rogue Assault' : kind === 'gunship' ? 'Hunter Drone' : 'Scout Drone',
+      xNorm: chosenX,
+      yNorm: -0.10,
+      targetXNorm: chosenX,
       hp,
       maxHp: hp,
       atk,
-      attackTimer: 1.4 + Math.random() * 1.2,
-      attackInterval: kind === 'gunship' ? 2.1 : 2.5,
+      attackTimer: 1.5 + Math.random() * 1.1,
+      attackInterval: kind === 'gunship' ? 2.2 : 2.6,
       telegraphTimer: 0,
       telegraphMax: 0.9,
       stunnedTimer: 0,
@@ -381,9 +383,13 @@ export class BattleEngine {
       e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
       if (e.armorBrokenTimer > 0) e.armorBrokenTimer = Math.max(0, e.armorBrokenTimer - dt);
 
-      if (e.xNorm > e.targetXNorm) {
-        e.xNorm = Math.max(e.targetXNorm, e.xNorm - dt * (e.isBoss ? 0.32 : 0.55));
+      // Descend smoothly from upper horizon into combat formation!
+      const destY = e.isBoss ? 0.40 : e.kind === 'drone' ? 0.31 : 0.38;
+      if (e.yNorm < destY) {
+        e.yNorm = Math.min(destY, e.yNorm + dt * (e.isBoss ? 0.55 : 0.85));
       }
+      // Subtle menacing lateral hover patrol
+      e.xNorm = e.targetXNorm + Math.sin(e.bobPhase * 0.55) * (e.isBoss ? 0.05 : 0.035);
 
       if (e.stunnedTimer > 0) {
         e.stunnedTimer = Math.max(0, e.stunnedTimer - dt);
@@ -460,12 +466,11 @@ export class BattleEngine {
       if (p.fromPlayer) {
         // Check hit on enemy
         const hit = this.enemies.find(
-          (e) => Math.abs(e.xNorm - p.x) < (e.isBoss ? 0.11 : 0.065) && Math.abs(e.yNorm - p.y) < (e.isBoss ? 0.16 : 0.1)
+          (e) => Math.abs(e.xNorm - p.x) < (e.isBoss ? 0.16 : 0.09) && Math.abs(e.yNorm - p.y) < (e.isBoss ? 0.16 : 0.11)
         );
         if (hit) {
           this.damageEnemy(hit, p.dmg, p.isCrit, p.style === 'missile' || p.style === 'railgun', isBattleVisible);
           if (p.style === 'blade') {
-            // Plasma Edge cleaves a 2nd nearby enemy!
             const second = this.enemies.find((e) => e.id !== hit.id);
             if (second) this.damageEnemy(second, p.dmg * 0.65, false, false, isBattleVisible);
           }
@@ -475,15 +480,15 @@ export class BattleEngine {
           }
         }
       } else {
-        // Enemy bolt/laser hitting Squad on left (x <= 0.24)
-        if (p.x <= 0.25) {
+        // Enemy bolt/laser descending onto Squad along foreground deck (y >= 0.68)
+        if (p.y >= 0.68) {
           this.handleIncomingSquadHit(p, isBattleVisible);
           this.projectiles.splice(i, 1);
           continue;
         }
       }
 
-      if (p.life <= 0 || p.x < -0.15 || p.x > 1.2) {
+      if (p.life <= 0 || p.x < -0.15 || p.x > 1.15 || p.y < -0.2 || p.y > 1.15) {
         this.projectiles.splice(i, 1);
       }
     }
@@ -507,16 +512,17 @@ export class BattleEngine {
     }
   }
 
+  /** Clean Symmetrical Front-On V-Formation along the Armored Highway Deck (Zero Overlap!) */
   public getSquadSlotPos(idx: number, total: number): { x: number; y: number; scale: number; hovering: boolean } {
-    if (total === 1) return { x: 0.24, y: 0.80, scale: 1.0, hovering: false };
+    if (total === 1) return { x: 0.50, y: 0.84, scale: 1.0, hovering: false };
     if (total === 2) {
       return idx === 0
-        ? { x: 0.26, y: 0.81, scale: 0.94, hovering: false }
-        : { x: 0.12, y: 0.56, scale: 0.72, hovering: true };
+        ? { x: 0.34, y: 0.84, scale: 0.92, hovering: false }
+        : { x: 0.66, y: 0.84, scale: 0.92, hovering: false };
     }
-    if (idx === 0) return { x: 0.27, y: 0.81, scale: 0.90, hovering: false };
-    if (idx === 1) return { x: 0.12, y: 0.60, scale: 0.68, hovering: true };
-    return { x: 0.20, y: 0.41, scale: 0.62, hovering: true };
+    if (idx === 0) return { x: 0.50, y: 0.86, scale: 0.95, hovering: false };
+    if (idx === 1) return { x: 0.20, y: 0.82, scale: 0.80, hovering: true };
+    return { x: 0.80, y: 0.82, scale: 0.80, hovering: true };
   }
 
   private firePrimaryFromSlot(
@@ -526,11 +532,11 @@ export class BattleEngine {
     dmgBase: number,
     isBattleVisible: boolean
   ): void {
-    const target = this.enemies[0];
+    const target = this.enemies[slotIdx % this.enemies.length] ?? this.enemies[0];
     if (!target) return;
     const pos = this.getSquadSlotPos(slotIdx, totalSlots);
-    const sx = pos.x + 0.08;
-    const sy = pos.y - 0.19 * pos.scale;
+    const sx = pos.x;
+    const sy = pos.y - 0.16 * pos.scale;
 
     const isCrit = Math.random() < wpn.critChance;
     let dmg = dmgBase * (isCrit ? 2.1 : 1.0);
@@ -588,24 +594,25 @@ export class BattleEngine {
       return;
     }
 
-    // Homing Pod or Aegis auto-missiles
+    // Homing Pod launches sweeping Itano Circus missiles outward left & right then curves up to targets!
     const count = sup.id === 'missiles' ? 2 : 1;
     for (let i = 0; i < count; i++) {
       const target = this.enemies[i % this.enemies.length];
       if (!target) break;
+      const side = i % 2 === 0 ? -1 : 1;
       this.projectiles.push({
         fromPlayer: true,
         style: 'missile',
-        x: 0.22,
-        y: 0.48 - i * 0.05,
-        vx: 0.45,
-        vy: -0.45 - i * 0.15,
+        x: 0.50 + side * 0.12,
+        y: 0.72,
+        vx: side * 0.72,
+        vy: -0.35,
         targetId: target.id,
         dmg: baseAtk * sup.atkMultiplier * mult,
         isCrit: Math.random() < sup.critChance,
         color: '#F97316',
-        life: 1.8,
-        maxLife: 1.8,
+        life: 1.9,
+        maxLife: 1.9,
         trail: [],
       });
     }
@@ -613,15 +620,21 @@ export class BattleEngine {
   }
 
   private fireEnemyAttack(e: ActiveEnemy, isBattleVisible: boolean): void {
-    const sx = e.xNorm - (e.isBoss ? 0.1 : 0.05);
-    const sy = e.yNorm - 0.02;
+    const sx = e.xNorm;
+    const sy = e.yNorm + (e.isBoss ? 0.08 : 0.04);
+    const tx = 0.50 + (Math.random() - 0.5) * 0.26;
+    const ty = 0.74;
+    const dx = tx - sx;
+    const dy = ty - sy;
+    const dist = Math.hypot(dx, dy) || 0.001;
+    const spd = e.isBoss ? 1.35 : 0.92;
     this.projectiles.push({
       fromPlayer: false,
       style: e.isBoss ? 'boss_laser' : 'enemy_bolt',
       x: sx,
       y: sy,
-      vx: e.isBoss ? -1.45 : -0.95,
-      vy: (0.6 - sy) * 0.65,
+      vx: (dx / dist) * spd,
+      vy: (dy / dist) * spd,
       dmg: e.atk * (e.isBoss ? 1.8 : 1.0),
       isCrit: e.isBoss,
       color: e.isBoss ? '#EF4444' : '#F43F5E',
@@ -842,17 +855,17 @@ export class BattleEngine {
     this.projectiles.push({
       fromPlayer: true,
       style: 'railgun',
-      x: 0.25,
-      y: 0.55,
-      vx: (target.xNorm - 0.25) * 4.2,
-      vy: (target.yNorm - 0.55) * 4.2,
+      x: 0.50,
+      y: 0.70,
+      vx: (target.xNorm - 0.50) * 4.2,
+      vy: (target.yNorm - 0.70) * 4.2,
       targetId: target.id,
       dmg,
       isCrit: Math.random() < 0.25,
       color: '#38BDF8',
       life: 0.45,
       maxLife: 0.45,
-      trail: [{ x: 0.25, y: 0.55 }],
+      trail: [{ x: 0.50, y: 0.70 }],
     });
     audioEngine.playGatlingShot();
   }
@@ -865,18 +878,19 @@ export class BattleEngine {
 
     if (skill === 'missile') {
       s.battleSkillCooldowns.missile = 9;
-      this.speedLinesTimer = 0.42;
-      this.squadDash[0] = 0.85;
+      this.speedLinesTimer = 0.48;
+      this.squadDash[0] = 0.9;
       const targets = this.enemies.length > 0 ? this.enemies : [];
       for (let i = 0; i < 6; i++) {
         const tgt = targets.length > 0 ? targets[i % targets.length] : undefined;
+        const side = i % 2 === 0 ? -1 : 1;
         this.projectiles.push({
           fromPlayer: true,
           style: 'missile',
-          x: 0.22,
-          y: 0.44 + (i % 3) * 0.07,
-          vx: 0.4 + Math.random() * 0.25,
-          vy: -0.65 + (i - 2.5) * 0.22,
+          x: 0.50 + side * (0.08 + (i % 3) * 0.04),
+          y: 0.72,
+          vx: side * (0.55 + (i % 3) * 0.28),
+          vy: -0.32 - (i % 2) * 0.18,
           targetId: tgt?.id,
           dmg: baseAtk * 2.1,
           isCrit: i % 2 === 0,
