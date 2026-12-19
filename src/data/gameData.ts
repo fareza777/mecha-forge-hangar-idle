@@ -532,20 +532,20 @@ export const WEAPONS: WeaponDef[] = [
 export const BOSS_DEFS: BossDef[] = [
   {
     kind: 'boss_krab',
-    name: 'IRON KRAB MK-IV',
-    title: 'Six-Legged Siege Walker',
+    name: 'CRIMSON VANGUARD',
+    title: 'Colossal Siege Dreadnought',
     accentColor: '#EF4444',
   },
   {
     kind: 'boss_aegis',
-    name: 'AEGIS CANNON',
-    title: 'Armored Fortress Dreadnought',
-    accentColor: '#3B82F6',
+    name: 'SHADOW TITAN',
+    title: 'Orbital Fortress Prototype',
+    accentColor: '#A855F7',
   },
   {
     kind: 'boss_leviathan',
-    name: 'ORBITAL LEVIATHAN',
-    title: 'Solar Winged Super-Mech',
+    name: 'SOLAR OVERLORD',
+    title: 'Winged Apex Super-Mech',
     accentColor: '#F59E0B',
   },
 ];

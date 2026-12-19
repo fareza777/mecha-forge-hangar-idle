@@ -10,6 +10,15 @@ export interface AssetManifest {
   engineerBots: { frames: number; frameW: number; frameH: number; names: string[] };
 }
 
+export interface MechaRigParts {
+  head: HTMLImageElement;
+  torso: HTMLImageElement;
+  arm_l: HTMLImageElement;
+  arm_r: HTMLImageElement;
+  leg_l: HTMLImageElement;
+  leg_r: HTMLImageElement;
+}
+
 export interface LoadedAssets {
   manifest: AssetManifest;
   sky: HTMLImageElement;
@@ -26,7 +35,10 @@ export interface LoadedAssets {
   mechaPortraits: HTMLImageElement[];
   alloyIcon: HTMLImageElement;
   blueprintIcon: HTMLImageElement;
-  battleSprites: Record<string, HTMLImageElement>;
+  battleArenas: HTMLImageElement[];
+  rogueDroneSheet: HTMLImageElement;
+  heroRigs: MechaRigParts[];
+  enemyRigs: Record<string, MechaRigParts>;
   weapons: Record<string, HTMLImageElement>;
 }
 
@@ -59,12 +71,10 @@ export async function preloadAllAssets(onProgress?: (pct: number) => void): Prom
     { key: 'bot_vulcan', src: './assets/sprites/bot_vulcan.png' },
     { key: 'alloyIcon', src: './assets/ui/icon_alloy.png' },
     { key: 'blueprintIcon', src: './assets/ui/icon_blueprint.png' },
-    { key: 'enemy_drone', src: './assets/battle/enemy_drone.png' },
-    { key: 'enemy_walker', src: './assets/battle/enemy_walker.png' },
-    { key: 'enemy_gunship', src: './assets/battle/enemy_gunship.png' },
-    { key: 'boss_krab', src: './assets/battle/boss_krab.png' },
-    { key: 'boss_aegis', src: './assets/battle/boss_aegis.png' },
-    { key: 'boss_leviathan', src: './assets/battle/boss_leviathan.png' },
+    { key: 'arena_0', src: './assets/battle/arena_0_wasteland.png' },
+    { key: 'arena_1', src: './assets/battle/arena_1_sunset.png' },
+    { key: 'arena_2', src: './assets/battle/arena_2_orbital.png' },
+    { key: 'rogue_drone', src: './assets/rigs/rogue_drone_sheet.png' },
     { key: 'wpn_gatling', src: './assets/weapons/wpn_gatling.png' },
     { key: 'wpn_railgun', src: './assets/weapons/wpn_railgun.png' },
     { key: 'wpn_blade', src: './assets/weapons/wpn_blade.png' },
@@ -73,9 +83,20 @@ export async function preloadAllAssets(onProgress?: (pct: number) => void): Prom
     { key: 'wpn_shield', src: './assets/weapons/wpn_shield.png' },
   ];
 
+  const rigParts = ['head', 'torso', 'arm_l', 'arm_r', 'leg_l', 'leg_r'] as const;
+  const enemyRigKeys = ['enemy_scout', 'enemy_siege', 'boss_vanguard', 'boss_titan', 'boss_dreadnought'] as const;
+  for (const rk of enemyRigKeys) {
+    for (const part of rigParts) {
+      jobs.push({ key: `rig_${rk}_${part}`, src: `./assets/rigs/${rk}_${part}.png` });
+    }
+  }
+
   const classes = manifest.mecha.classes;
   for (let c = 0; c < classes.length; c++) {
     jobs.push({ key: `portrait_${c}`, src: `./assets/mechas/portrait_${c}_${classes[c]}.png` });
+    for (const part of rigParts) {
+      jobs.push({ key: `rig_hero_${c}_${part}`, src: `./assets/rigs/hero_${c}_${part}.png` });
+    }
     for (let s = 0; s < 6; s++) {
       jobs.push({ key: `mecha_${c}_${s}`, src: `./assets/mechas/class_${c}_stage_${s}.png` });
     }
@@ -94,15 +115,31 @@ export async function preloadAllAssets(onProgress?: (pct: number) => void): Prom
     })
   );
 
+  const buildRig = (prefix: string): MechaRigParts => ({
+    head: map[`rig_${prefix}_head`],
+    torso: map[`rig_${prefix}_torso`],
+    arm_l: map[`rig_${prefix}_arm_l`],
+    arm_r: map[`rig_${prefix}_arm_r`],
+    leg_l: map[`rig_${prefix}_leg_l`],
+    leg_r: map[`rig_${prefix}_leg_r`],
+  });
+
   const mechaStages: HTMLImageElement[][] = [];
   const mechaPortraits: HTMLImageElement[] = [];
+  const heroRigs: MechaRigParts[] = [];
   for (let c = 0; c < classes.length; c++) {
     mechaPortraits.push(map[`portrait_${c}`]);
+    heroRigs.push(buildRig(`hero_${c}`));
     const stages: HTMLImageElement[] = [];
     for (let s = 0; s < 6; s++) {
       stages.push(map[`mecha_${c}_${s}`]);
     }
     mechaStages.push(stages);
+  }
+
+  const enemyRigs: Record<string, MechaRigParts> = {};
+  for (const rk of enemyRigKeys) {
+    enemyRigs[rk] = buildRig(rk);
   }
 
   return {
@@ -125,14 +162,10 @@ export async function preloadAllAssets(onProgress?: (pct: number) => void): Prom
     mechaPortraits,
     alloyIcon: map.alloyIcon,
     blueprintIcon: map.blueprintIcon,
-    battleSprites: {
-      drone: map.enemy_drone,
-      walker: map.enemy_walker,
-      gunship: map.enemy_gunship,
-      boss_krab: map.boss_krab,
-      boss_aegis: map.boss_aegis,
-      boss_leviathan: map.boss_leviathan,
-    },
+    battleArenas: [map.arena_0, map.arena_1, map.arena_2],
+    rogueDroneSheet: map.rogue_drone,
+    heroRigs,
+    enemyRigs,
     weapons: {
       gatling: map.wpn_gatling,
       railgun: map.wpn_railgun,

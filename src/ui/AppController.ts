@@ -654,15 +654,15 @@ export class AppController {
         </div>`;
     }).join('');
 
-    // Clean airy Upgrades list — compact 1-line buy toggle, 3 full cards visible above AdMob banner!
     this.elDockBody.innerHTML = `
-      ${rows}
-      <div class="dock-toolbar" style="justify-content:center;padding-top:2px;">
+      <div class="dock-toolbar">
+        <span class="dock-summary">HANGAR BAY UPGRADES</span>
         <div class="seg-btns">
           <button class="seg-btn ${this.buyAmount === 1 ? 'active' : ''}" data-buy-amt="1">BUY x1</button>
           <button class="seg-btn ${this.buyAmount === 10 ? 'active' : ''}" data-buy-amt="10">BUY x10</button>
         </div>
-      </div>`;
+      </div>
+      ${rows}`;
   }
 
   private getTechIcon(branch: TechBranch, id: string): string {

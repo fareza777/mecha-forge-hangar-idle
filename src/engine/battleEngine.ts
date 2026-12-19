@@ -75,17 +75,29 @@ export interface BattleDebris {
   kind: 'spark' | 'smoke' | 'shard';
 }
 
+export interface BattleSpriteVfx {
+  kind: 'explosion' | 'impact';
+  x: number;
+  y: number;
+  scale: number;
+  t: number;
+  dur: number;
+}
+
 export class BattleEngine {
   public enemies: ActiveEnemy[] = [];
   public projectiles: BattleProjectile[] = [];
   public floats: BattleFloatText[] = [];
   public debris: BattleDebris[] = [];
+  public spriteVfx: BattleSpriteVfx[] = [];
 
   public squadHp = 100;
   public squadMaxHp = 100;
   public shieldTimer = 0; // active Aegis Parry shield window!
   public parryGlowTimer = 0;
   public beamActiveTimer = 0;
+  public cameraPunch = 0; // zoom punch on big hits/beam/boss kill!
+  public speedLinesTimer = 0; // anime action speed-lines on skills/parry!
   public waveEnemiesRemaining = 4;
   public waveBannerText = '';
   public waveBannerTimer = 0;
@@ -93,6 +105,7 @@ export class BattleEngine {
   public hitStopTimer = 0;
   public shakeIntensity = 0;
   public squadRecoil: number[] = [0, 0, 0];
+  public squadDash: number[] = [0, 0, 0];
 
   private nextEnemyId = 1;
   private primaryFireTimers: number[] = [0, 0, 0];
@@ -290,6 +303,8 @@ export class BattleEngine {
     }
 
     this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 22);
+    this.cameraPunch = Math.max(0, this.cameraPunch - dt * 3.8);
+    this.speedLinesTimer = Math.max(0, this.speedLinesTimer - dt);
     if (this.shieldTimer > 0) this.shieldTimer = Math.max(0, this.shieldTimer - dt);
     if (this.parryGlowTimer > 0) this.parryGlowTimer = Math.max(0, this.parryGlowTimer - dt);
     if (this.beamActiveTimer > 0) this.beamActiveTimer = Math.max(0, this.beamActiveTimer - dt);
@@ -298,6 +313,14 @@ export class BattleEngine {
 
     for (let i = 0; i < 3; i++) {
       this.squadRecoil[i] *= Math.pow(0.001, dt);
+      this.squadDash[i] *= Math.pow(0.0005, dt);
+    }
+
+    for (let i = this.spriteVfx.length - 1; i >= 0; i--) {
+      this.spriteVfx[i].t += dt;
+      if (this.spriteVfx[i].t >= this.spriteVfx[i].dur) {
+        this.spriteVfx.splice(i, 1);
+      }
     }
 
     // Repair recovery pause after defeat
@@ -484,14 +507,16 @@ export class BattleEngine {
     }
   }
 
-  public getSquadSlotPos(idx: number, total: number): { x: number; y: number; scale: number } {
-    if (total === 1) return { x: 0.21, y: 0.64, scale: 1.0 };
+  public getSquadSlotPos(idx: number, total: number): { x: number; y: number; scale: number; hovering: boolean } {
+    if (total === 1) return { x: 0.24, y: 0.80, scale: 1.0, hovering: false };
     if (total === 2) {
-      return idx === 0 ? { x: 0.24, y: 0.67, scale: 0.88 } : { x: 0.13, y: 0.54, scale: 0.76 };
+      return idx === 0
+        ? { x: 0.26, y: 0.81, scale: 0.94, hovering: false }
+        : { x: 0.12, y: 0.56, scale: 0.72, hovering: true };
     }
-    if (idx === 0) return { x: 0.26, y: 0.68, scale: 0.84 };
-    if (idx === 1) return { x: 0.14, y: 0.52, scale: 0.72 };
-    return { x: 0.12, y: 0.72, scale: 0.74 };
+    if (idx === 0) return { x: 0.27, y: 0.81, scale: 0.90, hovering: false };
+    if (idx === 1) return { x: 0.12, y: 0.60, scale: 0.68, hovering: true };
+    return { x: 0.20, y: 0.41, scale: 0.62, hovering: true };
   }
 
   private firePrimaryFromSlot(
@@ -505,7 +530,7 @@ export class BattleEngine {
     if (!target) return;
     const pos = this.getSquadSlotPos(slotIdx, totalSlots);
     const sx = pos.x + 0.08;
-    const sy = pos.y - 0.07;
+    const sy = pos.y - 0.19 * pos.scale;
 
     const isCrit = Math.random() < wpn.critChance;
     let dmg = dmgBase * (isCrit ? 2.1 : 1.0);
@@ -517,6 +542,7 @@ export class BattleEngine {
     const speed = wpn.id === 'railgun' ? 2.3 : wpn.id === 'blade' ? 1.55 : 1.75;
 
     this.squadRecoil[slotIdx] = 1.0;
+    if (wpn.id === 'blade') this.squadDash[slotIdx] = 1.0;
     this.projectiles.push({
       fromPlayer: true,
       style: wpn.id as 'gatling' | 'railgun' | 'blade',
@@ -617,6 +643,9 @@ export class BattleEngine {
       this.parryGlowTimer = 0.45;
       this.hitStopTimer = isBossShot ? 0.055 : 0.025;
       this.shakeIntensity = isBossShot ? 10 : 5;
+      this.cameraPunch = isBossShot ? 1.0 : 0.45;
+      this.speedLinesTimer = isBossShot ? 0.55 : 0.25;
+      this.spriteVfx.push({ kind: 'impact', x: 0.28, y: 0.58, scale: isBossShot ? 1.65 : 1.0, t: 0, dur: 0.34 });
 
       const bossOrLead = this.enemies.find((e) => e.isBoss) ?? this.enemies[0];
       if (bossOrLead) {
@@ -691,6 +720,16 @@ export class BattleEngine {
     if (isBattleVisible) {
       if (isCrit && heavy) this.hitStopTimer = 0.032;
       if (heavy) this.shakeIntensity = Math.max(this.shakeIntensity, isCrit ? 6 : 3);
+      if (this.spriteVfx.length < 18) {
+        this.spriteVfx.push({
+          kind: 'impact',
+          x: e.xNorm + (Math.random() - 0.5) * 0.05,
+          y: e.yNorm + (Math.random() - 0.5) * 0.05,
+          scale: isCrit ? 1.15 : 0.72,
+          t: 0,
+          dur: 0.26,
+        });
+      }
       this.spawnExplosionDebris(e.xNorm, e.yNorm, heavy ? 8 : 4, isCrit ? '#FEF08A' : '#FB923C', false);
       if (this.floats.length < 24) {
         this.floats.push({
@@ -724,7 +763,29 @@ export class BattleEngine {
       if (isBattleVisible) {
         this.hitStopTimer = e.isBoss ? 0.075 : 0.025;
         this.shakeIntensity = e.isBoss ? 14 : 6;
+        this.cameraPunch = e.isBoss ? 1.0 : 0.35;
+        this.speedLinesTimer = e.isBoss ? 0.65 : 0.18;
         audioEngine.playExplosion(e.isBoss);
+        this.spriteVfx.push({
+          kind: 'explosion',
+          x: e.xNorm,
+          y: e.yNorm,
+          scale: e.isBoss ? 1.95 : 1.05,
+          t: 0,
+          dur: e.isBoss ? 0.62 : 0.44,
+        });
+        if (e.isBoss) {
+          for (let k = 0; k < 3; k++) {
+            this.spriteVfx.push({
+              kind: 'explosion',
+              x: e.xNorm + (Math.random() - 0.5) * 0.16,
+              y: e.yNorm + (Math.random() - 0.5) * 0.16,
+              scale: 1.25,
+              t: -0.08 * (k + 1),
+              dur: 0.5,
+            });
+          }
+        }
         this.spawnExplosionDebris(e.xNorm, e.yNorm, e.isBoss ? 38 : 16, e.isBoss ? '#FACC15' : '#F97316', true);
         this.floats.push({
           x: e.xNorm,
@@ -804,6 +865,8 @@ export class BattleEngine {
 
     if (skill === 'missile') {
       s.battleSkillCooldowns.missile = 9;
+      this.speedLinesTimer = 0.42;
+      this.squadDash[0] = 0.85;
       const targets = this.enemies.length > 0 ? this.enemies : [];
       for (let i = 0; i < 6; i++) {
         const tgt = targets.length > 0 ? targets[i % targets.length] : undefined;
@@ -830,9 +893,12 @@ export class BattleEngine {
 
     if (skill === 'beam') {
       s.battleSkillCooldowns.beam = 14;
-      this.beamActiveTimer = 0.65;
-      this.hitStopTimer = 0.045;
+      this.beamActiveTimer = 0.88;
+      this.hitStopTimer = 0.04;
       this.shakeIntensity = 12;
+      this.cameraPunch = 1.0;
+      this.speedLinesTimer = 0.82;
+      this.squadRecoil[0] = 1.0;
       audioEngine.playBeamBlast();
       const snapshot = [...this.enemies];
       for (const e of snapshot) {
