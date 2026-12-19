@@ -7,9 +7,11 @@ import {
   MECHA_CLASSES,
   TECH_NODES,
   UPGRADES,
+  WEAPONS,
   getTechNodeCost,
   getUpgradeCost,
   getUpgradeMilestoneMultiplier,
+  getWeaponUpgradeCost,
 } from '../data/gameData';
 import type {
   AirdropState,
@@ -21,7 +23,9 @@ import type {
   MechaClassDef,
   OfflineEarningsReport,
   PendingAirdropPopup,
+  PrecisionLockState,
   UpgradeId,
+  WeaponId,
 } from '../types';
 import { audioEngine } from './audio';
 import { formatNumber, getLocalDateKey } from './format';
@@ -36,6 +40,14 @@ export class MechaForgeEngine {
   public airdrop: AirdropState = { active: false, xNorm: -0.2, yNorm: 0.21, dir: 1, rewardType: 'frenzy' };
   public pendingAirdropPopup: PendingAirdropPopup | null = null;
   public offlineReport: OfflineEarningsReport | null = null;
+  public precisionLock: PrecisionLockState = {
+    active: false,
+    cursor: 0,
+    dir: 1,
+    sweetMin: 0.38,
+    sweetMax: 0.62,
+    timeLeft: 0,
+  };
 
   private hotspotCooldown = 11;
   private hotspotAutoTimer = 0;
@@ -359,6 +371,22 @@ export class MechaForgeEngine {
       const passive = this.getPassiveWorkPerSec();
       this.addWork(passive * dt);
 
+      // Update optional Masterwork Precision Lock-In bar
+      if (this.precisionLock.active) {
+        this.precisionLock.timeLeft -= dt;
+        this.precisionLock.cursor += this.precisionLock.dir * dt * 1.45;
+        if (this.precisionLock.cursor >= 1) {
+          this.precisionLock.cursor = 1;
+          this.precisionLock.dir = -1;
+        } else if (this.precisionLock.cursor <= 0) {
+          this.precisionLock.cursor = 0;
+          this.precisionLock.dir = 1;
+        }
+        if (this.precisionLock.timeLeft <= 0) {
+          this.precisionLock.active = false;
+        }
+      }
+
       // Auto-Weld Drone tech
       const autoWeldLv = this.getTechLevel('auto_weld');
       if (autoWeldLv > 0) {
@@ -403,8 +431,19 @@ export class MechaForgeEngine {
     const newStage = this.getCurrentStageIndex();
     if (newStage > this.prevStageIndex) {
       this.prevStageIndex = newStage;
-      audioEngine.playHydraulicClank();
+      audioEngine.playCraneLock();
       this.emitVisual({ type: 'stage_up', stage: newStage });
+      // Offer optional Precision Lock-In at Stage 3 (Torso/Core install) if not yet Masterwork
+      if ((newStage === 2 || newStage === 4) && !this.state.masterworkCurrent && !this.precisionLock.active) {
+        this.precisionLock = {
+          active: true,
+          cursor: 0.08,
+          dir: 1,
+          sweetMin: 0.36,
+          sweetMax: 0.64,
+          timeLeft: 4.0,
+        };
+      }
       this.notifyUI();
     }
 
@@ -522,10 +561,14 @@ export class MechaForgeEngine {
     const newUnlocked = this.getHighestUnlockedClassId();
     if (newUnlocked > prevUnlocked) {
       this.state.selectedClassId = newUnlocked;
+      // Auto-deploy newly unlocked Mecha into Active Battle Squad if space (<3)!
+      if (this.state.activeSquad.length < 3 && !this.state.activeSquad.includes(newUnlocked)) {
+        this.state.activeSquad.push(newUnlocked);
+      }
       const mc = MECHA_CLASSES[newUnlocked];
       this.emitVisual({
         type: 'toast',
-        text: `NEW MECHA UNLOCKED: ${mc.name.toUpperCase()}!`,
+        text: `NEW MECHA UNLOCKED: ${mc.name.toUpperCase()}! DEPLOYED TO SQUAD!`,
         color: mc.accentColor,
       });
     }
@@ -555,6 +598,8 @@ export class MechaForgeEngine {
   private prepareNextMechaOrder(): void {
     this.state.currentWork = 0;
     this.state.perfectLaunchBonus = false;
+    this.state.masterworkCurrent = false;
+    this.precisionLock.active = false;
     this.state.currentClassId = Math.min(this.getHighestUnlockedClassId(), this.state.selectedClassId);
     const protoEvery = Math.max(3, 5 - this.getTechLevel('proto_priority'));
     this.state.isPrototypeOrder = (this.state.totalLaunches + 1) % protoEvery === 0;
@@ -1009,7 +1054,128 @@ export class MechaForgeEngine {
         return this.state.classLaunches[def.targetClassId ?? 0] ?? 0;
       case 'alloy_earned':
         return this.state.lifetimeAlloyTotal;
+      case 'battle_wave':
+        return Math.max(0, this.state.highestWave - 1);
+      case 'bosses':
+        return this.state.bossesDefeated;
     }
+  }
+
+  /** Optional Masterwork Precision Lock-In tap during Hangar assembly! */
+  public triggerPrecisionLock(): boolean {
+    if (!this.precisionLock.active) return false;
+    const hit =
+      this.precisionLock.cursor >= this.precisionLock.sweetMin &&
+      this.precisionLock.cursor <= this.precisionLock.sweetMax;
+    this.precisionLock.active = false;
+
+    if (hit) {
+      this.state.masterworkCurrent = true;
+      this.state.masterworkStacks += 1;
+      const burst = this.getCurrentWorkRequired() * 0.14;
+      this.addWork(burst);
+      audioEngine.playHotspotBurst();
+      this.onHaptic?.('heavy');
+      this.emitVisual({
+        type: 'hotspot_hit',
+        text: 'MASTERWORK LOCK! +40% BATTLE ATK!',
+        color: '#FACC15',
+      });
+    } else {
+      audioEngine.playHydraulicClank();
+      this.emitVisual({
+        type: 'tap',
+        text: 'LOCK MISSED',
+        color: '#94A3B8',
+      });
+    }
+    this.notifyUI();
+    return hit;
+  }
+
+  /** Battle loot rewards directly feed the Hangar economy! */
+  public grantBattleLoot(alloy: number, blueprints: number): void {
+    this.state.alloy += alloy;
+    this.state.lifetimeAlloyInRun += alloy;
+    this.state.lifetimeAlloyTotal += alloy;
+    if (blueprints > 0) {
+      this.state.blueprints += blueprints;
+      this.state.totalBlueprintsEarned += blueprints;
+    }
+    this.notifyUI();
+  }
+
+  public onBattleWaveCleared(wave: number, wasBoss: boolean): void {
+    if (wasBoss) {
+      this.emitVisual({
+        type: 'toast',
+        text: `BOSS DEFEATED! WAVE ${wave} CLEARED!`,
+        color: '#FACC15',
+      });
+      saveGameState(this.state);
+    }
+    this.notifyUI();
+  }
+
+  /** Modular Weapon Craft, Upgrade & Equip (100% deterministic, zero gacha) */
+  public buyOrUpgradeWeapon(id: WeaponId): boolean {
+    const def = WEAPONS.find((w) => w.id === id);
+    if (!def) return false;
+    if (this.state.highestWave < def.unlockWave) return false;
+    const lv = this.state.weaponLevels[id] ?? 0;
+    const cost = getWeaponUpgradeCost(def, lv);
+    if (this.state.alloy < cost) return false;
+
+    this.state.alloy -= cost;
+    this.state.weaponLevels[id] = lv + 1;
+    // Auto-equip newly crafted weapon!
+    if (lv === 0) {
+      if (def.slot === 'primary') this.state.equippedPrimary = id;
+      else this.state.equippedSupport = id;
+    }
+    audioEngine.playCraneLock();
+    this.onHaptic?.('medium');
+    this.emitVisual({
+      type: 'toast',
+      text: lv === 0 ? `CRAFTED & EQUIPPED: ${def.name.toUpperCase()}!` : `${def.name} Lv.${lv + 1}!`,
+      color: '#38BDF8',
+    });
+    saveGameState(this.state);
+    this.notifyUI();
+    return true;
+  }
+
+  public equipWeapon(id: WeaponId): boolean {
+    const def = WEAPONS.find((w) => w.id === id);
+    if (!def || (this.state.weaponLevels[id] ?? 0) <= 0) return false;
+    if (def.slot === 'primary') this.state.equippedPrimary = id;
+    else this.state.equippedSupport = id;
+    audioEngine.playUiClick();
+    saveGameState(this.state);
+    this.notifyUI();
+    return true;
+  }
+
+  /** Deploy / Remove unlocked Mecha class in 3-slot Active Battle Squad */
+  public toggleSquadMember(classId: number): boolean {
+    const highest = this.getHighestUnlockedClassId();
+    if (classId < 0 || classId > highest) return false;
+    const exists = this.state.activeSquad.includes(classId);
+    if (exists) {
+      if (this.state.activeSquad.length <= 1) return false; // Always keep at least 1 Mecha deployed!
+      this.state.activeSquad = this.state.activeSquad.filter((id) => id !== classId);
+    } else {
+      if (this.state.activeSquad.length >= 3) {
+        // Replace oldest non-primary slot cleanly
+        this.state.activeSquad = [...this.state.activeSquad.slice(1), classId];
+      } else {
+        this.state.activeSquad = [...this.state.activeSquad, classId];
+      }
+    }
+    audioEngine.playCraneLock();
+    saveGameState(this.state);
+    this.notifyUI();
+    return true;
   }
 
   public refillActiveContracts(): void {

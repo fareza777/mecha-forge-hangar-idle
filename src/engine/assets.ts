@@ -26,6 +26,8 @@ export interface LoadedAssets {
   mechaPortraits: HTMLImageElement[];
   alloyIcon: HTMLImageElement;
   blueprintIcon: HTMLImageElement;
+  battleSprites: Record<string, HTMLImageElement>;
+  weapons: Record<string, HTMLImageElement>;
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -57,6 +59,18 @@ export async function preloadAllAssets(onProgress?: (pct: number) => void): Prom
     { key: 'bot_vulcan', src: './assets/sprites/bot_vulcan.png' },
     { key: 'alloyIcon', src: './assets/ui/icon_alloy.png' },
     { key: 'blueprintIcon', src: './assets/ui/icon_blueprint.png' },
+    { key: 'enemy_drone', src: './assets/battle/enemy_drone.png' },
+    { key: 'enemy_walker', src: './assets/battle/enemy_walker.png' },
+    { key: 'enemy_gunship', src: './assets/battle/enemy_gunship.png' },
+    { key: 'boss_krab', src: './assets/battle/boss_krab.png' },
+    { key: 'boss_aegis', src: './assets/battle/boss_aegis.png' },
+    { key: 'boss_leviathan', src: './assets/battle/boss_leviathan.png' },
+    { key: 'wpn_gatling', src: './assets/weapons/wpn_gatling.png' },
+    { key: 'wpn_railgun', src: './assets/weapons/wpn_railgun.png' },
+    { key: 'wpn_blade', src: './assets/weapons/wpn_blade.png' },
+    { key: 'wpn_missiles', src: './assets/weapons/wpn_missiles.png' },
+    { key: 'wpn_repair', src: './assets/weapons/wpn_repair.png' },
+    { key: 'wpn_shield', src: './assets/weapons/wpn_shield.png' },
   ];
 
   const classes = manifest.mecha.classes;
@@ -111,5 +125,21 @@ export async function preloadAllAssets(onProgress?: (pct: number) => void): Prom
     mechaPortraits,
     alloyIcon: map.alloyIcon,
     blueprintIcon: map.blueprintIcon,
+    battleSprites: {
+      drone: map.enemy_drone,
+      walker: map.enemy_walker,
+      gunship: map.enemy_gunship,
+      boss_krab: map.boss_krab,
+      boss_aegis: map.boss_aegis,
+      boss_leviathan: map.boss_leviathan,
+    },
+    weapons: {
+      gatling: map.wpn_gatling,
+      railgun: map.wpn_railgun,
+      blade: map.wpn_blade,
+      missiles: map.wpn_missiles,
+      repair: map.wpn_repair,
+      shield: map.wpn_shield,
+    },
   };
 }

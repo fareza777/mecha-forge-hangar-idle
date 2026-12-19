@@ -8,20 +8,28 @@ import {
   STAGE_NAMES,
   TECH_NODES,
   UPGRADES,
+  WEAPONS,
   getNextMilestone,
   getTechNodeCost,
   getUpgradeCost,
   getUpgradeMilestoneMultiplier,
+  getWeaponUpgradeCost,
 } from '../data/gameData';
 import { audioEngine } from '../engine/audio';
+import type { BattleEngine } from '../engine/battleEngine';
+import type { HangarDioramaRenderer } from '../engine/dioramaRenderer';
 import { formatDuration, formatNumber, formatRate } from '../engine/format';
 import type { MechaForgeEngine } from '../engine/gameEngine';
 import { f7Bridge } from '../native/f7Bridge';
-import type { DockTab, TechBranch, UpgradeId } from '../types';
+import type { ArmorySubTab, BattleSkillId, DockTab, TechBranch, UpgradeId, ViewMode, WeaponId } from '../types';
 
 export class AppController {
   private engine: MechaForgeEngine;
+  private battle: BattleEngine;
+  private renderer: HangarDioramaRenderer;
+  public viewMode: ViewMode = 'hangar';
   private activeTab: DockTab = 'upgrades';
+  private activeArmorySub: ArmorySubTab = 'weapons';
   private activeTechBranch: TechBranch = 'speed';
   private buyAmount: 1 | 10 = 1;
   private onboardingStep = 0;
@@ -62,9 +70,24 @@ export class AppController {
   private elBadgeAch = document.getElementById('badge-ach')!;
   private elBadgeContracts = document.getElementById('badge-contracts')!;
   private elBadgePrestige = document.getElementById('badge-prestige')!;
+  private elModeHangar = document.getElementById('mode-hangar')!;
+  private elModeBattle = document.getElementById('mode-battle')!;
+  private elModeBattleLbl = document.getElementById('mode-battle-lbl')!;
+  private elBadgeBossReady = document.getElementById('badge-boss-ready')!;
+  private elBattleSkillsBar = document.getElementById('battle-skills-bar')!;
+  private elPrecisionLockBar = document.getElementById('precision-lock-bar')!;
+  private elPlCursor = document.getElementById('pl-cursor')!;
+  private elCdMissile = document.getElementById('cd-missile')!;
+  private elCdBeam = document.getElementById('cd-beam')!;
+  private elCdParry = document.getElementById('cd-parry')!;
+  private elBtnMissile = document.getElementById('btn-skill-missile') as HTMLButtonElement;
+  private elBtnBeam = document.getElementById('btn-skill-beam') as HTMLButtonElement;
+  private elBtnParry = document.getElementById('btn-skill-parry') as HTMLButtonElement;
 
-  constructor(engine: MechaForgeEngine) {
+  constructor(engine: MechaForgeEngine, battle: BattleEngine, renderer: HangarDioramaRenderer) {
     this.engine = engine;
+    this.battle = battle;
+    this.renderer = renderer;
     this.bindStaticButtons();
     this.engine.onStateChange(() => {
       this.dockRenderDirty = true;
@@ -81,11 +104,25 @@ export class AppController {
     (window as unknown as { __openScreen?: (name: string) => void }).__openScreen = (name: string) => {
       this.closeModal();
       this.elOnboarding.classList.add('hidden');
-      if (name === 'upgrades' || name === 'tech' || name === 'contracts' || name === 'codex') {
+      if (name === 'battle' || name === 'boss') {
+        if (name === 'boss' && !this.battle.isBossWave()) {
+          this.battle.startWave(5);
+        }
+        this.setViewMode('battle');
+        this.activeTab = 'armory';
+        this.activeArmorySub = 'weapons';
+        this.syncTabHighlight();
+        this.renderDock();
+      } else if (name === 'armory' || name === 'weapons' || name === 'squad' || name === 'codex') {
+        this.setViewMode(name === 'squad' ? 'battle' : 'hangar');
+        this.activeTab = 'armory';
+        this.activeArmorySub = name === 'squad' ? 'squad' : name === 'codex' ? 'codex' : 'weapons';
+        this.syncTabHighlight();
+        this.renderDock();
+      } else if (name === 'upgrades' || name === 'tech' || name === 'contracts') {
+        this.setViewMode('hangar');
         this.activeTab = name;
-        document.querySelectorAll<HTMLButtonElement>('.dock-tab').forEach((b) => {
-          b.classList.toggle('active', b.dataset.tab === name);
-        });
+        this.syncTabHighlight();
         this.renderDock();
       } else if (name === 'daily') this.openDailyModal();
       else if (name === 'achievements') this.openAchievementsModal();
@@ -98,7 +135,48 @@ export class AppController {
     };
   }
 
+  private syncTabHighlight(): void {
+    document.querySelectorAll<HTMLButtonElement>('.dock-tab').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === this.activeTab);
+    });
+  }
+
+  public setViewMode(mode: ViewMode): void {
+    this.viewMode = mode;
+    this.renderer.setViewMode(mode);
+    this.elModeHangar.classList.toggle('active', mode === 'hangar');
+    this.elModeBattle.classList.toggle('active', mode === 'battle');
+    this.updateHud();
+  }
+
   private bindStaticButtons(): void {
+    // Mode Switcher (FORGE HANGAR <-> LIVE BATTLE ARENA)
+    this.elModeHangar.addEventListener('click', () => {
+      audioEngine.unlock();
+      audioEngine.playUiClick();
+      this.setViewMode('hangar');
+    });
+    this.elModeBattle.addEventListener('click', () => {
+      audioEngine.unlock();
+      audioEngine.playUiClick();
+      this.setViewMode('battle');
+    });
+
+    // Precision Lock-In Bar tap (Masterwork +40% ATK)
+    this.elPrecisionLockBar.addEventListener('click', () => {
+      audioEngine.unlock();
+      this.engine.triggerPrecisionLock();
+    });
+
+    // Live Battle 3-Skill Tactical Bar
+    this.elBattleSkillsBar.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-bskill]');
+      if (!btn || !btn.dataset.bskill) return;
+      audioEngine.unlock();
+      this.battle.triggerSkill(btn.dataset.bskill as BattleSkillId);
+      this.updateHud();
+    });
+
     // Dock tabs
     document.querySelectorAll<HTMLButtonElement>('.dock-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -214,6 +292,22 @@ export class AppController {
         this.renderDock();
       } else if (btn.dataset.inspectClass) {
         this.openMechaShowcaseModal(Number(btn.dataset.inspectClass));
+      } else if (btn.dataset.armorySub) {
+        this.activeArmorySub = btn.dataset.armorySub as ArmorySubTab;
+        audioEngine.playUiClick();
+        this.renderDock();
+      } else if (btn.dataset.buyWeapon) {
+        this.engine.buyOrUpgradeWeapon(btn.dataset.buyWeapon as WeaponId);
+        this.battle.recomputeSquadMaxHp(false);
+        this.renderDock();
+      } else if (btn.dataset.equipWeapon) {
+        this.engine.equipWeapon(btn.dataset.equipWeapon as WeaponId);
+        this.battle.recomputeSquadMaxHp(false);
+        this.renderDock();
+      } else if (btn.dataset.toggleSquad) {
+        this.engine.toggleSquadMember(Number(btn.dataset.toggleSquad));
+        this.battle.recomputeSquadMaxHp(true);
+        this.renderDock();
       }
     });
 
@@ -252,33 +346,63 @@ export class AppController {
     this.elWps.textContent = `+${autoPctPerSec}%/s`;
     this.elBp.textContent = formatNumber(s.blueprints);
 
-    this.elClassName.textContent = s.isPrototypeOrder ? `★ ${mc.name}` : mc.name;
-    this.elStageLabel.textContent =
-      s.launchPhase === 'assembling'
-        ? `STAGE ${stageIdx}/5`
-        : s.launchPhase === 'ready_ignite'
-        ? '100% READY!'
-        : s.launchPhase === 'doors_opening'
-        ? 'DOORS OPEN'
-        : s.launchPhase === 'igniting'
-        ? 'IGNITING!'
-        : s.launchPhase === 'liftoff'
-        ? 'LIFTOFF!'
-        : 'NEW FRAME';
+    const isBattle = this.viewMode === 'battle';
+    const isBoss = this.battle.isBossWave();
 
-    this.elPayoutTag.textContent = `+${formatNumber(this.engine.getCurrentMechaPayout())}`;
-    this.elProgressFill.style.width = `${pct}%`;
-    this.elProgressPct.textContent = `${pct}%`;
+    // Update Mode Switcher Bar Wave & Boss Pill
+    this.elModeBattleLbl.textContent = isBoss ? `BOSS · W${s.battleWave}` : `BATTLE · W${s.battleWave}`;
+    this.elBadgeBossReady.classList.toggle('hidden', !isBoss);
+
+    // Top Center Pill seamlessly adapts between HANGAR & BATTLE!
+    if (isBattle) {
+      this.elClassName.textContent = isBoss ? `BOSS WAVE ${s.battleWave}` : `WAVE ${s.battleWave} · SQUAD`;
+      this.elPayoutTag.textContent = `ATK ${formatNumber(this.battle.getSquadAttackPower())}`;
+      const hpPct = Math.round((this.battle.squadHp / Math.max(1, this.battle.squadMaxHp)) * 100);
+      this.elProgressFill.style.width = `${hpPct}%`;
+      this.elProgressPct.textContent = `HP ${hpPct}%`;
+    } else {
+      this.elClassName.textContent = s.isPrototypeOrder
+        ? `★ ${mc.name}`
+        : s.masterworkCurrent
+        ? `⚡ ${mc.name}`
+        : mc.name;
+      this.elPayoutTag.textContent = `+${formatNumber(this.engine.getCurrentMechaPayout())}`;
+      this.elProgressFill.style.width = `${pct}%`;
+      this.elProgressPct.textContent = `${pct}%`;
+    }
+
+    // Live Battle 3-Skill Bar (visible ONLY in Battle mode!)
+    this.elBattleSkillsBar.classList.toggle('hidden', !isBattle);
+    if (isBattle) {
+      const mCd = s.battleSkillCooldowns.missile;
+      const bCd = s.battleSkillCooldowns.beam;
+      const pCd = s.battleSkillCooldowns.parry;
+      this.elCdMissile.textContent = mCd <= 0 ? 'READY' : `${Math.ceil(mCd)}s`;
+      this.elCdBeam.textContent = bCd <= 0 ? 'READY' : `${Math.ceil(bCd)}s`;
+      this.elCdParry.textContent = pCd <= 0 ? 'READY' : `${Math.ceil(pCd)}s`;
+      this.elBtnMissile.disabled = mCd > 0;
+      this.elBtnBeam.disabled = bCd > 0;
+      this.elBtnParry.disabled = pCd > 0;
+      const bossTelegraphing = this.battle.enemies.some((e) => e.isBoss && e.telegraphTimer > 0);
+      this.elBtnParry.classList.toggle('urgent-parry', bossTelegraphing && pCd <= 0);
+    }
+
+    // Hangar Precision Masterwork Lock-In Bar (visible ONLY briefly on Stage-Up in Hangar!)
+    const showPl = !isBattle && this.engine.precisionLock.active;
+    this.elPrecisionLockBar.classList.toggle('hidden', !showPl);
+    if (showPl) {
+      this.elPlCursor.style.left = `${Math.round(this.engine.precisionLock.cursor * 100)}%`;
+    }
 
     // Live Objective Banner
     const obj = this.engine.getCurrentLiveObjective();
     this.elLiveObjective.textContent = obj.text;
     this.elLiveObjective.classList.toggle('urgent', obj.urgent);
 
-    // Thermal Overclock Floating Pill: ONLY visible while actively tapping or overheated (keeps bay 90% open!)
+    // Thermal Overclock Floating Pill: ONLY visible while actively tapping in HANGAR!
     const inSweet = this.engine.isInSweetSpot();
     const overheated = this.engine.isOverheated();
-    const showCombo = s.comboHeat > 6 || overheated;
+    const showCombo = !isBattle && (s.comboHeat > 6 || overheated);
     this.elComboPill.classList.toggle('hidden', !showCombo);
     this.elComboMult.textContent = overheated ? 'HOT!' : `${this.engine.getComboMultiplier()}x`;
     this.elComboFill.style.width = `${Math.round(s.comboHeat)}%`;
@@ -290,25 +414,29 @@ export class AppController {
       ? 'CRIT!'
       : `${Math.round(s.comboHeat)}%`;
 
-    const showVent = s.launchPhase === 'assembling' && !overheated && s.comboHeat >= 68;
+    const showVent = !isBattle && s.launchPhase === 'assembling' && !overheated && s.comboHeat >= 68;
     this.elBtnVent.classList.toggle('hidden', !showVent);
 
-    // Rush Order Challenge Badge vs Accept Button
-    const rushActive = s.rushTimer > 0;
+    // Rush Order Challenge Badge vs Accept Button (Hangar only)
+    const rushActive = !isBattle && s.rushTimer > 0;
     this.elRushBadge.classList.toggle('hidden', !rushActive);
     if (rushActive) {
       this.elRushMultTxt.textContent = `${this.engine.getRushPayoutMultiplier().toFixed(1)}x`;
       this.elRushTimerTxt.textContent = `${s.rushTimer.toFixed(1)}s`;
     }
     const canAcceptRush =
-      s.launchPhase === 'assembling' && !rushActive && this.engine.getProgressRatio() <= 0.35 && s.totalLaunches >= 2;
+      !isBattle &&
+      s.launchPhase === 'assembling' &&
+      !rushActive &&
+      this.engine.getProgressRatio() <= 0.35 &&
+      s.totalLaunches >= 2;
     this.elBtnStartRush.classList.toggle('hidden', !canAcceptRush);
     if (canAcceptRush) {
       const nextMult = Math.min(5.0, 2.5 + s.rushStreak * 0.5).toFixed(1);
       this.elBtnStartRush.textContent = `RUSH ${nextMult}x`;
     }
 
-    // Progressive HUD Reveal: keep Minute 0 super clean! Show BP & Ad Boost pills after Launch #1
+    // Progressive HUD Reveal
     const showAdvancedHud = s.totalLaunches >= 1 || s.blueprints > 0;
     this.elBpPill.classList.toggle('hidden', !showAdvancedHud);
     this.elBtnAdBoost.classList.toggle('hidden', s.totalLaunches < 1);
@@ -326,34 +454,39 @@ export class AppController {
         s.onboardingDone = true;
         this.engine.saveNow();
         this.elOnboarding.classList.add('hidden');
-        this.showToast('TUTORIAL COMPLETE! KEEP FORGING!');
+        this.showToast('TUTORIAL COMPLETE! TRY BATTLE ARENA!');
       }
     }
 
-    // Manual IGNITE LAUNCH! (+25% Perfect Bonus) Button
-    this.elBtnIgnite.classList.toggle('hidden', s.launchPhase !== 'ready_ignite');
+    // Manual IGNITE LAUNCH! (+25% Perfect Bonus) Button (Hangar only)
+    this.elBtnIgnite.classList.toggle('hidden', isBattle || s.launchPhase !== 'ready_ignite');
 
     // Active Timed Buffs
     const buffs: string[] = [];
-    if (s.frenzyTimer > 0) buffs.push(`<div class="buff-chip frenzy">3x FRENZY ${formatDuration(s.frenzyTimer)}</div>`);
-    if (s.adBoostTimer > 0) buffs.push(`<div class="buff-chip">2x BOOST ${formatDuration(s.adBoostTimer)}</div>`);
-    if (s.botActiveTimers.sparky > 0) buffs.push(`<div class="buff-chip frenzy">4x CRANE ${formatDuration(s.botActiveTimers.sparky)}</div>`);
-    if (s.doubleLaunchArmed) buffs.push(`<div class="buff-chip frenzy">2x LAUNCH ARMED</div>`);
+    if (!isBattle) {
+      if (s.frenzyTimer > 0) buffs.push(`<div class="buff-chip frenzy">3x FRENZY ${formatDuration(s.frenzyTimer)}</div>`);
+      if (s.adBoostTimer > 0) buffs.push(`<div class="buff-chip">2x BOOST ${formatDuration(s.adBoostTimer)}</div>`);
+      if (s.botActiveTimers.sparky > 0) buffs.push(`<div class="buff-chip frenzy">4x CRANE ${formatDuration(s.botActiveTimers.sparky)}</div>`);
+      if (s.doubleLaunchArmed) buffs.push(`<div class="buff-chip frenzy">2x LAUNCH ARMED</div>`);
+    }
     this.elActiveBuffs.innerHTML = buffs.join('');
 
-    // Compact Horizontal Bot Skill Icon Badges (never blocks welding arm!)
-    const unlockedBots = ENGINEER_BOTS.filter((b) => this.engine.isBotUnlocked(b.id));
-    this.elBotSkills.innerHTML = unlockedBots
-      .map((bot) => {
-        const cd = s.botCooldowns[bot.id];
-        const ready = cd <= 0;
-        return `
-          <button class="bot-skill-btn ${ready ? 'ready' : 'cooldown'}" data-bot="${bot.id}" title="${bot.name}" ${ready ? '' : 'disabled'}>
-            <img src="./assets/sprites/bot_${bot.id}.png" alt="${bot.name}" />
-            <span class="bot-skill-cd">${ready ? 'GO!' : formatDuration(cd)}</span>
-          </button>`;
-      })
-      .join('');
+    // Compact Horizontal Bot Skill Icon Badges (Hangar only!)
+    this.elBotSkills.classList.toggle('hidden', isBattle);
+    if (!isBattle) {
+      const unlockedBots = ENGINEER_BOTS.filter((b) => this.engine.isBotUnlocked(b.id));
+      this.elBotSkills.innerHTML = unlockedBots
+        .map((bot) => {
+          const cd = s.botCooldowns[bot.id];
+          const ready = cd <= 0;
+          return `
+            <button class="bot-skill-btn ${ready ? 'ready' : 'cooldown'}" data-bot="${bot.id}" title="${bot.name}" ${ready ? '' : 'disabled'}>
+              <img src="./assets/sprites/bot_${bot.id}.png" alt="${bot.name}" />
+              <span class="bot-skill-cd">${ready ? 'GO!' : formatDuration(cd)}</span>
+            </button>`;
+        })
+        .join('');
+    }
 
     // Notification Badges
     this.elBadgeDaily.classList.toggle('hidden', !this.engine.canClaimDailyReward());
@@ -382,9 +515,96 @@ export class AppController {
 
   public renderDock(): void {
     if (this.activeTab === 'upgrades') this.renderUpgradesTab();
+    else if (this.activeTab === 'armory') this.renderArmoryTab();
     else if (this.activeTab === 'tech') this.renderTechTab();
-    else if (this.activeTab === 'contracts') this.renderContractsTab();
-    else this.renderCodexTab();
+    else this.renderContractsTab();
+  }
+
+  private renderArmoryTab(): void {
+    const s = this.engine.state;
+    const squad = this.battle.getActiveSquad();
+    const subBar = `
+      <div class="dock-toolbar">
+        <div class="seg-btns">
+          <button class="seg-btn ${this.activeArmorySub === 'weapons' ? 'active' : ''}" data-armory-sub="weapons">WEAPONS</button>
+          <button class="seg-btn ${this.activeArmorySub === 'squad' ? 'active' : ''}" data-armory-sub="squad">SQUAD ${squad.length}/3</button>
+          <button class="seg-btn ${this.activeArmorySub === 'codex' ? 'active' : ''}" data-armory-sub="codex">CODEX</button>
+        </div>
+        <span class="dock-summary">ATK ${formatNumber(this.battle.getSquadAttackPower())}</span>
+      </div>`;
+
+    if (this.activeArmorySub === 'codex') {
+      this.renderCodexTab(subBar);
+      return;
+    }
+
+    if (this.activeArmorySub === 'squad') {
+      const highest = this.engine.getHighestUnlockedClassId();
+      const tiles = MECHA_CLASSES.map((mc) => {
+        const unlocked = mc.id <= highest;
+        const inSquad = squad.includes(mc.id);
+        const colorCls = !unlocked ? 'locked' : inSquad ? 'green' : '';
+        return `
+          <div class="collector-tile ${colorCls}">
+            <div class="tile-ribbon">${unlocked ? mc.name : `TIER ${mc.id + 1}`}</div>
+            <div class="tile-body">
+              <div class="tile-art-wrap">
+                <img class="tile-art-lg" src="./assets/mechas/portrait_${mc.id}_${mc.key}.png" alt="${mc.name}" />
+                ${unlocked ? '' : '<img class="tile-lock-badge" src="./assets/ui/icon_lock.png" alt="Locked" />'}
+              </div>
+              <div class="tile-stat-chip">${unlocked ? (inSquad ? 'IN SQUAD' : 'STANDBY') : `LAUNCH ${mc.unlockLaunches}`}</div>
+              <button class="buy-btn ${inSquad ? 'green' : 'blue'} tile-buy-btn" data-toggle-squad="${mc.id}" ${unlocked ? '' : 'disabled'}>
+                <span>${!unlocked ? 'LOCKED' : inSquad ? 'DEPLOYED ✓' : 'DEPLOY'}</span>
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+
+      this.elDockBody.innerHTML = `${subBar}<div class="grid-2">${tiles}</div>`;
+      return;
+    }
+
+    // WEAPONS LOADOUT (Primary + Support, 100% craftable — zero gacha!)
+    const cards = WEAPONS.map((w) => {
+      const lv = s.weaponLevels[w.id] ?? 0;
+      const unlocked = s.highestWave >= w.unlockWave || lv > 0;
+      const equipped = s.equippedPrimary === w.id || s.equippedSupport === w.id;
+      const cost = getWeaponUpgradeCost(w, lv);
+      const canAfford = unlocked && s.alloy >= cost;
+      const slotTag = w.slot === 'primary' ? 'MAIN' : 'POD';
+
+      return `
+        <div class="upgrade-row ${equipped ? 'affordable' : ''}">
+          <div class="upg-icon-box">
+            <img src="${w.icon}" alt="${w.name}" style="${unlocked ? '' : 'filter:brightness(0.25);'}" />
+          </div>
+          <div class="upg-info">
+            <div class="upg-head">
+              <div class="upg-title-wrap">
+                <span class="upg-name">${w.name}</span>
+                <span class="upg-lv-pill">${lv > 0 ? `Lv.${lv}` : slotTag}</span>
+              </div>
+              <span class="upg-stat">${equipped ? 'EQUIPPED' : w.roleTag}</span>
+            </div>
+            <div class="milestone-row">
+              <span class="tile-mini-meta">${unlocked ? w.specialLabel : `Clear Wave ${w.unlockWave - 1} to unlock`}</span>
+            </div>
+          </div>
+          <div class="wpn-actions">
+            ${
+              lv > 0 && !equipped
+                ? `<button class="buy-btn blue wpn-mini-btn" data-equip-weapon="${w.id}"><span>EQUIP</span></button>`
+                : ''
+            }
+            <button class="buy-btn ${lv === 0 ? 'green' : ''} ${lv > 0 && !equipped ? 'wpn-mini-btn' : ''}" data-buy-weapon="${w.id}" ${canAfford ? '' : 'disabled'}>
+              <span>${!unlocked ? `W${w.unlockWave}` : formatNumber(cost)}</span>
+              <span class="buy-sub">${lv === 0 ? 'CRAFT' : 'UPG'}</span>
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+
+    this.elDockBody.innerHTML = `${subBar}${cards}`;
   }
 
   private renderUpgradesTab(): void {
@@ -575,7 +795,7 @@ export class AppController {
       ${cards || '<div class="card-compact"><span class="upg-name">All Orbital Missions Cleared!</span></div>'}`;
   }
 
-  private renderCodexTab(): void {
+  private renderCodexTab(prefixHtml = ''): void {
     const highest = this.engine.getHighestUnlockedClassId();
     const globalBonus = Math.round((this.engine.getCodexGlobalMultiplier() - 1) * 100);
 
@@ -604,10 +824,7 @@ export class AppController {
     }).join('');
 
     this.elDockBody.innerHTML = `
-      <div class="dock-toolbar">
-        <span class="dock-summary">CODEX BONUS: +${globalBonus}% ALL</span>
-        <span class="dock-summary">TAP MECHA FOR DETAILS</span>
-      </div>
+      ${prefixHtml || `<div class="dock-toolbar"><span class="dock-summary">CODEX BONUS: +${globalBonus}% ALL</span><span class="dock-summary">TAP MECHA FOR DETAILS</span></div>`}
       <div class="grid-2">${cards}</div>`;
   }
 

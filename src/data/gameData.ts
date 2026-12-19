@@ -1,11 +1,13 @@
 import type {
   AchievementDef,
+  BossDef,
   ContractDef,
   DailyRewardDef,
   EngineerBotDef,
   MechaClassDef,
   TechNodeDef,
   UpgradeDef,
+  WeaponDef,
 } from '../types';
 
 export const MILESTONE_LEVELS = [10, 25, 50, 100, 150, 200] as const;
@@ -350,8 +352,10 @@ export const ENGINEER_BOTS: EngineerBotDef[] = [
 
 export const CONTRACTS: ContractDef[] = [
   { id: 'c_launch_1', title: 'Launch Scout MK-I', type: 'launches', target: 1, rewardAlloy: 120, rewardBlueprints: 1 },
+  { id: 'c_wave_2', title: 'Clear Battle Wave 2', type: 'battle_wave', target: 2, rewardAlloy: 240, rewardBlueprints: 1 },
   { id: 'c_tap_25', title: 'Tap-Weld 25x', type: 'taps', target: 25, rewardAlloy: 90, rewardBlueprints: 0 },
   { id: 'c_upg_5', title: 'Buy 5 Upgrades', type: 'upgrades', target: 5, rewardAlloy: 180, rewardBlueprints: 1 },
+  { id: 'c_boss_1', title: 'Defeat 1 Colossal Boss', type: 'bosses', target: 1, rewardAlloy: 950, rewardBlueprints: 3 },
   { id: 'c_launch_3', title: 'Launch 3 Mechas', type: 'launches', target: 3, rewardAlloy: 420, rewardBlueprints: 1 },
   { id: 'c_hot_2', title: 'Fix 2 Hotspots', type: 'hotspots', target: 2, rewardAlloy: 500, rewardBlueprints: 1 },
   { id: 'c_strider_1', title: 'Launch Recon Strider', type: 'class_launch', targetClassId: 1, target: 1, rewardAlloy: 1200, rewardBlueprints: 2 },
@@ -436,4 +440,121 @@ export function getNextMilestone(level: number): { prev: number; next: number; m
 
 export function getTechNodeCost(def: TechNodeDef, currentLevel: number): number {
   return def.baseCost + currentLevel * def.costStep;
+}
+
+export const WEAPONS: WeaponDef[] = [
+  {
+    id: 'gatling',
+    slot: 'primary',
+    name: 'Rotary Gatling',
+    icon: './assets/weapons/wpn_gatling.png',
+    roleTag: 'SWARM SHREDDER',
+    unlockWave: 1,
+    baseCost: 85,
+    costGrowth: 1.38,
+    atkMultiplier: 1.0,
+    fireIntervalSec: 0.26,
+    critChance: 0.14,
+    specialLabel: 'Rapid kinetic burst',
+  },
+  {
+    id: 'railgun',
+    slot: 'primary',
+    name: 'Hyper Railgun',
+    icon: './assets/weapons/wpn_railgun.png',
+    roleTag: 'BOSS PIERCER',
+    unlockWave: 2,
+    baseCost: 350,
+    costGrowth: 1.42,
+    atkMultiplier: 3.1,
+    fireIntervalSec: 0.78,
+    critChance: 0.28,
+    specialLabel: '+45% vs Boss Armor',
+  },
+  {
+    id: 'blade',
+    slot: 'primary',
+    name: 'Plasma Edge',
+    icon: './assets/weapons/wpn_blade.png',
+    roleTag: 'CRIT SHOCKWAVE',
+    unlockWave: 5,
+    baseCost: 1800,
+    costGrowth: 1.44,
+    atkMultiplier: 2.4,
+    fireIntervalSec: 0.52,
+    critChance: 0.48,
+    specialLabel: '48% Crit · Cleave x2',
+  },
+  {
+    id: 'missiles',
+    slot: 'support',
+    name: 'Homing Pod',
+    icon: './assets/weapons/wpn_missiles.png',
+    roleTag: 'AUTO VOLLEY',
+    unlockWave: 1,
+    baseCost: 110,
+    costGrowth: 1.4,
+    atkMultiplier: 1.75,
+    fireIntervalSec: 2.2,
+    critChance: 0.18,
+    specialLabel: '2x Homing Rockets',
+  },
+  {
+    id: 'repair',
+    slot: 'support',
+    name: 'Nano Repair',
+    icon: './assets/weapons/wpn_repair.png',
+    roleTag: 'SQUAD HEALER',
+    unlockWave: 3,
+    baseCost: 620,
+    costGrowth: 1.42,
+    atkMultiplier: 0.85,
+    fireIntervalSec: 2.6,
+    critChance: 0.1,
+    specialLabel: 'Heals +14% Squad HP',
+  },
+  {
+    id: 'shield',
+    slot: 'support',
+    name: 'Aegis Barrier',
+    icon: './assets/weapons/wpn_shield.png',
+    roleTag: 'PARRY GUARD',
+    unlockWave: 6,
+    baseCost: 2900,
+    costGrowth: 1.45,
+    atkMultiplier: 1.35,
+    fireIntervalSec: 2.5,
+    critChance: 0.24,
+    specialLabel: '-35% Dmg · 4x Parry',
+  },
+];
+
+export const BOSS_DEFS: BossDef[] = [
+  {
+    kind: 'boss_krab',
+    name: 'IRON KRAB MK-IV',
+    title: 'Six-Legged Siege Walker',
+    accentColor: '#EF4444',
+  },
+  {
+    kind: 'boss_aegis',
+    name: 'AEGIS CANNON',
+    title: 'Armored Fortress Dreadnought',
+    accentColor: '#3B82F6',
+  },
+  {
+    kind: 'boss_leviathan',
+    name: 'ORBITAL LEVIATHAN',
+    title: 'Solar Winged Super-Mech',
+    accentColor: '#F59E0B',
+  },
+];
+
+export function getWeaponUpgradeCost(def: WeaponDef, currentLevel: number): number {
+  return Math.floor(def.baseCost * Math.pow(def.costGrowth, Math.max(0, currentLevel)));
+}
+
+export function getWeaponLevelMultiplier(level: number): number {
+  if (level <= 0) return 0;
+  return 1 + (level - 1) * 0.38;
 }

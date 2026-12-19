@@ -1,8 +1,14 @@
 export type ThemeMode = 'light' | 'dark';
-export type DockTab = 'upgrades' | 'tech' | 'contracts' | 'codex';
+export type ViewMode = 'hangar' | 'battle';
+export type DockTab = 'upgrades' | 'armory' | 'tech' | 'contracts';
+export type ArmorySubTab = 'weapons' | 'squad' | 'codex';
 export type UpgradeId = 'welder' | 'drone' | 'conveyor' | 'reactor' | 'foundry';
 export type BotId = 'sparky' | 'magneto' | 'vulcan';
 export type TechBranch = 'speed' | 'automation' | 'contracts';
+export type WeaponSlot = 'primary' | 'support';
+export type WeaponId = 'gatling' | 'railgun' | 'blade' | 'missiles' | 'repair' | 'shield';
+export type BattleSkillId = 'missile' | 'beam' | 'parry';
+export type EnemyKind = 'drone' | 'walker' | 'gunship' | 'boss_krab' | 'boss_aegis' | 'boss_leviathan';
 
 export type LaunchPhase =
   | 'assembling'
@@ -64,11 +70,42 @@ export interface EngineerBotDef {
 export interface ContractDef {
   id: string;
   title: string;
-  type: 'launches' | 'taps' | 'hotspots' | 'upgrades' | 'airdrops' | 'class_launch' | 'alloy_earned';
+  type: 'launches' | 'taps' | 'hotspots' | 'upgrades' | 'airdrops' | 'class_launch' | 'alloy_earned' | 'battle_wave' | 'bosses';
   target: number;
   targetClassId?: number;
   rewardAlloy: number;
   rewardBlueprints: number;
+}
+
+export interface WeaponDef {
+  id: WeaponId;
+  slot: WeaponSlot;
+  name: string;
+  icon: string;
+  roleTag: string;
+  unlockWave: number;
+  baseCost: number;
+  costGrowth: number;
+  atkMultiplier: number; // multiplies squad base ATK
+  fireIntervalSec: number;
+  critChance: number;
+  specialLabel: string;
+}
+
+export interface BossDef {
+  kind: 'boss_krab' | 'boss_aegis' | 'boss_leviathan';
+  name: string;
+  title: string;
+  accentColor: string;
+}
+
+export interface PrecisionLockState {
+  active: boolean;
+  cursor: number; // 0..1 sweeping
+  dir: 1 | -1;
+  sweetMin: number;
+  sweetMax: number;
+  timeLeft: number;
 }
 
 export interface AchievementDef {
@@ -181,6 +218,20 @@ export interface GameState {
   totalAirdrops: number;
   totalUpgradesBought: number;
   maxComboReached: number;
+
+  // LIVE BATTLE, BOSS RAID, MODULAR WEAPONS & ACTIVE SQUAD
+  battleWave: number;
+  highestWave: number;
+  bossesDefeated: number;
+  enemiesDefeated: number;
+  perfectParries: number;
+  masterworkStacks: number;
+  masterworkCurrent: boolean;
+  equippedPrimary: WeaponId;
+  equippedSupport: WeaponId;
+  weaponLevels: Record<WeaponId, number>;
+  activeSquad: number[]; // up to 3 unlocked mecha class IDs
+  battleSkillCooldowns: Record<BattleSkillId, number>;
 
   // Contracts & Achievements & Daily Rewards
   completedContracts: string[];

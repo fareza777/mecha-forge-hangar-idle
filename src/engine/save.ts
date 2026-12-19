@@ -76,6 +76,26 @@ export function createInitialGameState(): GameState {
     totalUpgradesBought: 0,
     maxComboReached: 1,
 
+    battleWave: 1,
+    highestWave: 1,
+    bossesDefeated: 0,
+    enemiesDefeated: 0,
+    perfectParries: 0,
+    masterworkStacks: 0,
+    masterworkCurrent: false,
+    equippedPrimary: 'gatling',
+    equippedSupport: 'missiles',
+    weaponLevels: {
+      gatling: 1,
+      railgun: 0,
+      blade: 0,
+      missiles: 1,
+      repair: 0,
+      shield: 0,
+    },
+    activeSquad: [0],
+    battleSkillCooldowns: { missile: 0, beam: 0, parry: 0 },
+
     completedContracts: [],
     activeContractIds: CONTRACTS.slice(0, 3).map((c) => c.id),
     claimedAchievements: [],
@@ -108,6 +128,9 @@ function sanitizeLoadedState(raw: Partial<GameState>): GameState {
     botActiveTimers: { ...base.botActiveTimers, ...(raw.botActiveTimers ?? {}) },
     classLaunches: { ...base.classLaunches, ...(raw.classLaunches ?? {}) },
     codexClaimedTier: { ...base.codexClaimedTier, ...(raw.codexClaimedTier ?? {}) },
+    weaponLevels: { ...base.weaponLevels, ...(raw.weaponLevels ?? {}) },
+    battleSkillCooldowns: { ...base.battleSkillCooldowns, ...(raw.battleSkillCooldowns ?? {}) },
+    activeSquad: Array.isArray(raw.activeSquad) && raw.activeSquad.length > 0 ? raw.activeSquad.slice(0, 3) : [0],
     settings: { ...base.settings, ...(raw.settings ?? {}) },
   };
 

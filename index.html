@@ -131,6 +131,40 @@
             <div id="bot-skills-rail" class="bot-skills-rail"></div>
           </div>
 
+          <!-- MASTERWORK PRECISION LOCK-IN BAR (brief optional timing bar on Stage-Up!) -->
+          <button id="precision-lock-bar" class="precision-lock-bar hidden">
+            <div class="pl-label">TAP GREEN · MASTERWORK (+40% ATK)</div>
+            <div class="pl-track">
+              <div class="pl-sweet"></div>
+              <div id="pl-cursor" class="pl-cursor" style="left: 10%"></div>
+            </div>
+          </button>
+
+          <!-- LIVE BATTLE 3-SKILL ACTION BAR (Visible ONLY in Battle Arena!) -->
+          <div id="battle-skills-bar" class="battle-skills-bar hidden">
+            <button id="btn-skill-missile" class="battle-skill-btn orange" data-bskill="missile">
+              <img src="./assets/ui/icon_skill_missile.png" alt="Missiles" />
+              <div class="bsk-meta">
+                <span class="bsk-name">MISSILES</span>
+                <span id="cd-missile" class="bsk-cd">READY</span>
+              </div>
+            </button>
+            <button id="btn-skill-beam" class="battle-skill-btn blue" data-bskill="beam">
+              <img src="./assets/ui/icon_skill_beam.png" alt="Plasma Beam" />
+              <div class="bsk-meta">
+                <span class="bsk-name">PLASMA</span>
+                <span id="cd-beam" class="bsk-cd">READY</span>
+              </div>
+            </button>
+            <button id="btn-skill-parry" class="battle-skill-btn gold" data-bskill="parry">
+              <img src="./assets/ui/icon_skill_parry.png" alt="Aegis Parry" />
+              <div class="bsk-meta">
+                <span class="bsk-name">PARRY!</span>
+                <span id="cd-parry" class="bsk-cd">READY</span>
+              </div>
+            </button>
+          </div>
+
           <!-- Massive Manual IGNITE LAUNCH! Trigger at 100% -->
           <button id="btn-ignite-launch" class="ignite-launch-btn hidden">
             <img src="./assets/ui/icon_rocket.png" alt="Ignite" class="ignite-ico" />
@@ -141,11 +175,27 @@
           <div id="toast-host" class="toast-host"></div>
         </section>
 
-        <!-- BOTTOM 40%: CLEAN AIRY TABBED CONTROL DOCK -->
+        <!-- BOTTOM 42%: MODE SWITCHER + CLEAN AIRY TABBED CONTROL DOCK -->
         <section class="control-dock" aria-label="Hangar Controls">
+          <!-- INSTANT ONE-TAP HANGAR <-> LIVE BATTLE SWITCHER -->
+          <div class="mode-switch-bar">
+            <button id="mode-hangar" class="mode-btn active" data-mode="hangar">
+              <img src="./assets/ui/icon_foundry.png" alt="" class="mode-ico" />
+              <span>FORGE HANGAR</span>
+            </button>
+            <button id="mode-battle" class="mode-btn battle" data-mode="battle">
+              <img src="./assets/ui/icon_battle.png" alt="" class="mode-ico" />
+              <span id="mode-battle-lbl">BATTLE · W1</span>
+              <span id="badge-boss-ready" class="boss-pill hidden">BOSS!</span>
+            </button>
+          </div>
+
           <nav class="dock-tabs" role="tablist">
             <button class="dock-tab active" data-tab="upgrades" role="tab">
               <span>UPGRADES</span>
+            </button>
+            <button class="dock-tab" data-tab="armory" role="tab">
+              <span>ARMORY</span>
             </button>
             <button class="dock-tab" data-tab="tech" role="tab">
               <span>TECH</span>
@@ -154,9 +204,6 @@
             <button class="dock-tab" data-tab="contracts" role="tab">
               <span>MISSIONS</span>
               <span id="badge-contracts" class="tab-pill hidden">0</span>
-            </button>
-            <button class="dock-tab" data-tab="codex" role="tab">
-              <span>CODEX</span>
             </button>
           </nav>
 

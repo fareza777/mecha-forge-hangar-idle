@@ -1,6 +1,8 @@
 import { ENGINEER_BOTS, MECHA_CLASSES } from '../data/gameData';
-import type { GameVisualEvent } from '../types';
+import type { GameVisualEvent, ViewMode } from '../types';
 import type { LoadedAssets } from './assets';
+import type { BattleEngine } from './battleEngine';
+import { BattleArenaRenderer } from './battleRenderer';
 import type { MechaForgeEngine } from './gameEngine';
 
 interface SparkParticle {
@@ -44,6 +46,9 @@ export class HangarDioramaRenderer {
   private ctx: CanvasRenderingContext2D;
   private assets: LoadedAssets;
   private engine: MechaForgeEngine;
+  private battle: BattleEngine;
+  private battleRenderer: BattleArenaRenderer;
+  private viewMode: ViewMode = 'hangar';
 
   private width = 360;
   private height = 520;
@@ -55,6 +60,8 @@ export class HangarDioramaRenderer {
   private mechaSquash = 0;   // spring squash & stretch
   private mechaFlash = 0;
   private mechaYOffset = 0;
+  private craneDropTimer = 0; // Gantry crane drop on stage_up!
+  private laserScanTimer = 0; // Laser seam weld scan across mecha!
   private shakeIntensity = 0;
   private conveyorOffset = 0;
   private welderSparkTimer = 0;
@@ -70,16 +77,27 @@ export class HangarDioramaRenderer {
   private airdropScreenRect = { x: 0, y: 0, w: 0, h: 0 };
   private hotspotScreenPos = { x: 0, y: 0, r: 28 };
 
-  constructor(canvas: HTMLCanvasElement, assets: LoadedAssets, engine: MechaForgeEngine) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    assets: LoadedAssets,
+    engine: MechaForgeEngine,
+    battle: BattleEngine
+  ) {
     this.canvas = canvas;
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('Could not initialize 2D canvas context');
     this.ctx = ctx;
     this.assets = assets;
     this.engine = engine;
+    this.battle = battle;
+    this.battleRenderer = new BattleArenaRenderer(battle, assets);
 
     this.resize();
     this.engine.onVisualEvent((ev) => this.handleVisualEvent(ev));
+  }
+
+  public setViewMode(mode: ViewMode): void {
+    this.viewMode = mode;
   }
 
   public resize(): void {
@@ -92,11 +110,16 @@ export class HangarDioramaRenderer {
     this.canvas.height = Math.round(this.height * this.dpr);
   }
 
-  /** Handle pointer tap on canvas: prioritizes Airdrop -> Hotspot -> Mecha Weld Tap */
+  /** Handle pointer tap on canvas: routes to Battle Arena OR Hangar (Airdrop -> Hotspot -> Weld) */
   public handlePointerDown(clientX: number, clientY: number): void {
     const rect = this.canvas.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
+
+    if (this.viewMode === 'battle') {
+      this.battle.handleBattleTap(x / Math.max(1, this.width), y / Math.max(1, this.height));
+      return;
+    }
 
     // 1. Check Supply Air-Drop Drone hit
     if (this.engine.airdrop.active) {
@@ -158,11 +181,13 @@ export class HangarDioramaRenderer {
         this.spawnFlyingBolts(x, y, 1);
       }
     } else if (ev.type === 'stage_up') {
-      this.mechaSquash = 0.22;
+      this.mechaSquash = 0.26;
       this.mechaFlash = 1.0;
-      this.shakeIntensity = 5;
-      this.spawnSparks(this.mechaCenterX, this.mechaFootY - this.mechaDrawH * 0.52, 22, '#38BDF8');
-      this.spawnSteam(this.mechaCenterX, this.mechaFootY - 12, 8);
+      this.craneDropTimer = 0.85;
+      this.laserScanTimer = 0.72;
+      this.shakeIntensity = 6;
+      this.spawnSparks(this.mechaCenterX, this.mechaFootY - this.mechaDrawH * 0.52, 26, '#38BDF8');
+      this.spawnSteam(this.mechaCenterX, this.mechaFootY - 12, 10);
       this.labels.push({
         x: this.mechaCenterX,
         y: this.mechaFootY - this.mechaDrawH * 0.62,
@@ -307,7 +332,19 @@ export class HangarDioramaRenderer {
 
     this.mechaSquash *= Math.pow(0.001, dt);
     this.mechaFlash = Math.max(0, this.mechaFlash - dt * 2.8);
+    this.craneDropTimer = Math.max(0, this.craneDropTimer - dt);
+    this.laserScanTimer = Math.max(0, this.laserScanTimer - dt);
     this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 18);
+
+    // If viewing LIVE BATTLE ARENA, render Battle directly on the 60 FPS canvas!
+    if (this.viewMode === 'battle') {
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.scale(this.dpr, this.dpr);
+      this.battleRenderer.render(ctx, this.width, this.height, dt);
+      ctx.restore();
+      return;
+    }
 
     // Launch liftoff & drop-in vertical motion
     if (phase === 'igniting') {
@@ -418,6 +455,33 @@ export class HangarDioramaRenderer {
 
     // 3. Hangar Bay Interior (transparent skylight cutout lets sky + doors shine through!)
     ctx.drawImage(this.assets.interior, drawX, drawY, drawW, drawH);
+
+    // 3b. Evolving Hangar Atmosphere based on Mecha Tier + Boss Red Alert!
+    const tierId = this.engine.state.currentClassId;
+    if (tierId >= 4) {
+      // Orbital Space Dock deep indigo + cyan deck atmosphere
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+      ctx.fillRect(0, 0, this.width, this.height);
+      const orbGlow = ctx.createLinearGradient(0, 0, 0, this.height * 0.4);
+      orbGlow.addColorStop(0, 'rgba(56, 189, 248, 0.24)');
+      orbGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = orbGlow;
+      ctx.fillRect(0, 0, this.width, this.height * 0.4);
+    } else if (tierId >= 2) {
+      // Golden Hour Warm Sunset atmosphere
+      const sunGrad = ctx.createLinearGradient(0, 0, this.width, this.height * 0.65);
+      sunGrad.addColorStop(0, 'rgba(251, 146, 60, 0.16)');
+      sunGrad.addColorStop(1, 'rgba(250, 204, 21, 0.04)');
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
+
+    // Subtle Red Alert pulse when a Colossal Boss Wave is waiting in Battle!
+    if (this.battle.isBossWave()) {
+      const redPulse = 0.06 + 0.06 * Math.sin(this.time * 7);
+      ctx.fillStyle = `rgba(239, 68, 68, ${redPulse})`;
+      ctx.fillRect(0, 0, this.width, this.height * 0.22);
+    }
 
     // Dark Mode subtle industrial evening tint when Dark Theme is selected
     if (this.engine.state.settings.theme === 'dark') {
@@ -570,8 +634,8 @@ export class HangarDioramaRenderer {
       ctx.fill();
     }
 
-    // Gold Prototype Order Radiant Aura!
-    if (state.isPrototypeOrder && state.launchPhase !== 'dropping_next') {
+    // Gold Prototype OR Masterwork Radiant Aura!
+    if ((state.isPrototypeOrder || state.masterworkCurrent) && state.launchPhase !== 'dropping_next') {
       const pulse = 0.75 + 0.25 * Math.sin(this.time * 6);
       const rad = ctx.createRadialGradient(
         this.mechaCenterX,
@@ -581,8 +645,8 @@ export class HangarDioramaRenderer {
         footY - drawH * 0.48,
         drawH * 0.56
       );
-      rad.addColorStop(0, `rgba(250, 204, 21, ${0.38 * pulse})`);
-      rad.addColorStop(0.65, `rgba(245, 158, 11, ${0.16 * pulse})`);
+      rad.addColorStop(0, `rgba(250, 204, 21, ${0.42 * pulse})`);
+      rad.addColorStop(0.65, `rgba(245, 158, 11, ${0.18 * pulse})`);
       rad.addColorStop(1, 'rgba(245, 158, 11, 0)');
       ctx.fillStyle = rad;
       ctx.beginPath();
@@ -618,11 +682,28 @@ export class HangarDioramaRenderer {
       }
     }
 
+    // Physical Gantry Crane Drop Offset & Overhead Hoist Cables on stage_up!
+    const craneOffsetY = this.craneDropTimer > 0 ? -Math.pow(this.craneDropTimer / 0.85, 2) * 34 : 0;
+
     // Draw Mecha Sprite anchored to footY
     ctx.save();
-    ctx.translate(this.mechaCenterX, footY);
+    ctx.translate(this.mechaCenterX, footY + craneOffsetY);
     ctx.scale(sx, sy);
     ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
+
+    // Visibly Mounted Equipped Weapons on Stage 3+ Mechas in Hangar!
+    if (stageIdx >= 3 && state.launchPhase !== 'dropping_next') {
+      const primaryWpn = this.assets.weapons[state.equippedPrimary];
+      const supportWpn = this.assets.weapons[state.equippedSupport];
+      if (supportWpn) {
+        const sw = drawH * 0.28;
+        ctx.drawImage(supportWpn, -drawW * 0.34, -drawH * 0.92, sw, sw);
+      }
+      if (primaryWpn) {
+        const pw = drawH * 0.36;
+        ctx.drawImage(primaryWpn, drawW * 0.08, -drawH * 0.56, pw, pw);
+      }
+    }
 
     // Stage-up bright holographic weld flash
     if (this.mechaFlash > 0.02) {
@@ -631,6 +712,47 @@ export class HangarDioramaRenderer {
       ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
     }
     ctx.restore();
+
+    // Overhead Steel Gantry Crane Cables + Hoist Clamp during Stage-Up Drop!
+    if (this.craneDropTimer > 0.02) {
+      const clampY = footY + craneOffsetY - drawH * 0.86;
+      const alpha = Math.min(1, this.craneDropTimer * 3);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(this.mechaCenterX - 30, 0);
+      ctx.lineTo(this.mechaCenterX - 30, clampY);
+      ctx.moveTo(this.mechaCenterX + 30, 0);
+      ctx.lineTo(this.mechaCenterX + 30, clampY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#F59E0B';
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(this.mechaCenterX - 42, clampY - 10, 84, 14, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Glowing Cyan Laser Seam Weld Scan Sweeping Across Chassis on Stage-Up!
+    if (this.laserScanTimer > 0.02) {
+      const scanT = 1 - this.laserScanTimer / 0.72;
+      const scanY = footY - drawH + scanT * drawH;
+      ctx.save();
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = '#38BDF8';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(this.mechaCenterX - drawW * 0.4, scanY);
+      ctx.lineTo(this.mechaCenterX + drawW * 0.4, scanY);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Subtle Gold Prototype Crown Badge above mecha
     if (state.isPrototypeOrder && state.launchPhase === 'assembling') {

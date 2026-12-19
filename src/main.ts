@@ -1,6 +1,7 @@
 import './styles/main.css';
 import { preloadAllAssets } from './engine/assets';
 import { audioEngine } from './engine/audio';
+import { BattleEngine } from './engine/battleEngine';
 import { HangarDioramaRenderer } from './engine/dioramaRenderer';
 import { MechaForgeEngine } from './engine/gameEngine';
 import { f7Bridge } from './native/f7Bridge';
@@ -116,10 +117,11 @@ async function bootstrap(): Promise<void> {
   // Now that Dual Splash Screens finished, apply Light/Dark system bar chrome & attach SafeArea AdMob Banner!
   await f7Bridge.initPostSplash(engine.state.removeAdsOwned, engine.state.settings.theme);
 
-  // Boot 60 FPS Animated Hangar Diorama & UI Controller
+  // Boot 60 FPS Animated Hangar & Live Battle Diorama + UI Controller
   const canvas = document.getElementById('hangar-canvas') as HTMLCanvasElement;
-  const renderer = new HangarDioramaRenderer(canvas, assets, engine);
-  const controller = new AppController(engine);
+  const battle = new BattleEngine(engine);
+  const renderer = new HangarDioramaRenderer(canvas, assets, engine, battle);
+  const controller = new AppController(engine, battle, renderer);
 
   canvas.addEventListener('pointerdown', (e) => {
     renderer.handlePointerDown(e.clientX, e.clientY);
@@ -137,10 +139,11 @@ async function bootstrap(): Promise<void> {
     lastTs = ts;
 
     engine.tick(dt);
+    battle.update(dt, controller.viewMode === 'battle');
     renderer.render(dt);
 
     hudAcc += dt;
-    if (hudAcc >= 0.1) {
+    if (hudAcc >= 0.08) {
       hudAcc = 0;
       controller.updateHud();
     }

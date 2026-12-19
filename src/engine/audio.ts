@@ -323,6 +323,254 @@ export class MechanicalAudioEngine {
       osc.stop(t + 0.15);
     });
   }
+
+  /** Crisp rotary gatling mechanical thump */
+  public playGatlingShot(): void {
+    if (!this.canPlaySfx() || !this.ctx || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const vol = this.sfxVolume * 0.45;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(750 + Math.random() * 250, now);
+    bp.Q.value = 1.8;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.18 * vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+    noise.connect(bp);
+    bp.connect(g);
+    g.connect(this.ctx.destination);
+    noise.start(now, Math.random() * 0.5, 0.05);
+  }
+
+  /** Heavy electromagnetic railgun punch */
+  public playRailgunShot(): void {
+    if (!this.canPlaySfx() || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const vol = this.sfxVolume * 0.7;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(62, now + 0.17);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1200;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.24 * vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  /** Plasma blade high-energy shear */
+  public playBladeSlash(): void {
+    if (!this.canPlaySfx() || !this.ctx || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const vol = this.sfxVolume * 0.65;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(190, now + 0.11);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.18 * vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
+
+  /** Homing missile ignition whoosh */
+  public playMissileLaunch(): void {
+    if (!this.canPlaySfx() || !this.ctx || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const vol = this.sfxVolume * 0.72;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(420, now);
+    bp.frequency.exponentialRampToValueAtTime(1900, now + 0.22);
+    bp.Q.value = 2.0;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.24 * vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    noise.connect(bp);
+    bp.connect(g);
+    g.connect(this.ctx.destination);
+    noise.start(now, Math.random() * 0.4, 0.26);
+  }
+
+  /** Massive Plasma Beam discharge */
+  public playBeamBlast(): void {
+    if (!this.canPlaySfx() || !this.ctx || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const vol = this.sfxVolume * 0.85;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.exponentialRampToValueAtTime(44, now + 0.55);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1600, now);
+    lp.frequency.exponentialRampToValueAtTime(260, now + 0.55);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.28 * vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.6);
+  }
+
+  /** Energy Shield activation or Perfect Parry clang! */
+  public playShieldParry(perfect: boolean): void {
+    if (!this.canPlaySfx() || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const vol = this.sfxVolume * 0.85;
+    const freqs = perfect ? [640, 1280, 1920] : [380, 560];
+    freqs.forEach((f, idx) => {
+      if (!this.ctx) return;
+      const t = now + idx * 0.03;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.72, t + (perfect ? 0.28 : 0.14));
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime((perfect ? 0.24 : 0.14) * vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + (perfect ? 0.3 : 0.16));
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.32);
+    });
+  }
+
+  /** Boss armor shatter / weak-point break! */
+  public playArmorBreak(): void {
+    if (!this.canPlaySfx() || !this.ctx || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const vol = this.sfxVolume * 0.9;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1100;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.32 * vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    noise.connect(hp);
+    hp.connect(g);
+    g.connect(this.ctx.destination);
+    noise.start(now, 0, 0.3);
+
+    const sub = this.ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(140, now);
+    sub.frequency.exponentialRampToValueAtTime(38, now + 0.25);
+    const sg = this.ctx.createGain();
+    sg.gain.setValueAtTime(0.3 * vol, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    sub.connect(sg);
+    sg.connect(this.ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.3);
+  }
+
+  /** Sub-bass mechanical explosion */
+  public playExplosion(big: boolean): void {
+    if (!this.canPlaySfx() || !this.ctx || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const vol = this.sfxVolume * (big ? 0.95 : 0.55);
+    const dur = big ? 0.65 : 0.24;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(big ? 620 : 900, now);
+    lp.frequency.exponentialRampToValueAtTime(90, now + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.34 * vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(lp);
+    lp.connect(g);
+    g.connect(this.ctx.destination);
+    noise.start(now, 0, dur + 0.05);
+
+    const sub = this.ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(big ? 110 : 140, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + dur);
+    const sg = this.ctx.createGain();
+    sg.gain.setValueAtTime((big ? 0.38 : 0.2) * vol, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    sub.connect(sg);
+    sg.connect(this.ctx.destination);
+    sub.start(now);
+    sub.stop(now + dur + 0.04);
+  }
+
+  /** Boss Incoming industrial klaxon warning */
+  public playBossWarning(): void {
+    if (!this.canPlaySfx() || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const vol = this.sfxVolume * 0.75;
+    for (let i = 0; i < 2; i++) {
+      const t = now + i * 0.34;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(340, t);
+      osc.frequency.linearRampToValueAtTime(240, t + 0.24);
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 950;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.18 * vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.28);
+    }
+  }
+
+  /** Heavy gantry crane hydraulic lock-in clank */
+  public playCraneLock(): void {
+    if (!this.canPlaySfx() || !this.ctx || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const vol = this.sfxVolume * 0.78;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.28 * vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.18);
+
+    // Hydraulic steam hiss
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 2200;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.14 * vol, now + 0.04);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    noise.connect(hp);
+    hp.connect(ng);
+    ng.connect(this.ctx.destination);
+    noise.start(now + 0.04, Math.random() * 0.4, 0.22);
+  }
 }
 
 export const audioEngine = new MechanicalAudioEngine();
