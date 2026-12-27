@@ -185,18 +185,18 @@ export class F7NativeBridge {
   }
 
   public async shareGame(launches: number, highestMechaName: string): Promise<void> {
-    const text = `I've launched ${launches} giant mechas (up to ${highestMechaName}) in Mecha Forge: Hangar Idle by F7 Developer!`;
+    const text = `I've launched ${launches} giant mechas (up to ${highestMechaName}) in Mecha Forge: Idle Robot Battle by F7 Developer!`;
     const url = 'https://play.google.com/store/apps/details?id=com.f7developer.mechaforge';
     try {
       await Share.share({
-        title: 'Mecha Forge: Hangar Idle',
+        title: 'Mecha Forge: Idle Robot Battle',
         text,
         url,
         dialogTitle: 'Share Mecha Forge',
       });
     } catch {
       if (navigator.share) {
-        await navigator.share({ title: 'Mecha Forge: Hangar Idle', text, url }).catch(() => {});
+        await navigator.share({ title: 'Mecha Forge: Idle Robot Battle', text, url }).catch(() => {});
       } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(`${text} ${url}`).catch(() => {});
       }

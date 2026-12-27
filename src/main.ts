@@ -12,7 +12,7 @@ async function runSequentialDualSplash(loadPromise: Promise<unknown>): Promise<v
   const splashF7 = document.getElementById('splash-f7')!;
   const f7Video = document.getElementById('f7-splash-video') as HTMLVideoElement;
 
-  // 1) Hold Splash #1 ("Mecha Forge: Hangar Idle") until assets load AND at least 1.5s visible (tap skips once loaded)
+  // 1) Hold Splash #1 ("Mecha Forge: Idle Robot Battle") until assets load AND at least 1.5s visible (tap skips once loaded)
   let skipGameSplash = false;
   splashGame.addEventListener('click', () => {
     skipGameSplash = true;

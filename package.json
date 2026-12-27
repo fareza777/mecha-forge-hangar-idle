@@ -2,7 +2,7 @@
   "name": "mecha-forge-hangar-idle",
   "version": "1.0.0",
   "private": true,
-  "description": "Mecha Forge: Hangar Idle — Full-animation 2D portrait idle game by F7 Developer",
+  "description": "Mecha Forge: Idle Robot Battle — Full-animation 2D portrait idle game by F7 Developer",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173",

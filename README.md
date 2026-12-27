@@ -1,4 +1,4 @@
-# Mecha Forge: Hangar Idle
+# Mecha Forge: Idle Robot Battle
 
 A high-craft, full-animation 2D portrait idle game for **Android (Google Play APK/AAB)** and **Web/HTML5**, built by **F7 Developer** using a custom cel-shaded 2D Nano Banana asset pipeline, Python Pillow sprite alignment, and F7 Developer Standards.
 
@@ -18,7 +18,7 @@ A high-craft, full-animation 2D portrait idle game for **Android (Google Play AP
   - Sequential **Dual Splash Screen** (Game Title Key Art -> Official F7 Developer Brand Video).
   - Default English & **Light Mode** with Dark Mode Theme Settings, justified lore/narrative text, and minimal scrolling.
   - 3-Step Interactive Onboarding, 7-Day Daily Rewards, 12 Achievements, Offline Progression (8h–12h cap), About, Rate, and Share.
-  - Native Android Capacitor Bridge (`F7NativeBridgePlugin.java`): Policy-compliant **AdMob** (SafeArea-padded Banner above native Android navigation bar, natural-break Interstitial, Rewarded Ads) + **Google Play Billing v7** (`remove_ads_499` USD 4.99 + Restore Purchase).
+  - Native Android Capacitor Bridge (`F7NativeBridgePlugin.java`): Policy-compliant **AdMob** (SafeArea-padded Banner above native Android navigation bar, natural-break Interstitial, Rewarded Ads) + **Google Play Billing v8** (`remove_ads_499` USD 4.99 + Restore Purchase).
 
 ## Quick Start
 

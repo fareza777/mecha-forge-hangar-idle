@@ -1010,11 +1010,11 @@ export class AppController {
           <img src="./assets/brand/f7_mark.svg" alt="F7 Developer" style="width:44px;height:44px;" />
           <div>
             <div style="font-family:'Russo One',sans-serif;font-size:17px;color:#FFFFFF;">F7 DEVELOPER</div>
-            <div style="font-size:12px;color:#94A3B8;">Mecha Forge: Hangar Idle · v1.0.0</div>
+            <div style="font-size:12px;color:#94A3B8;">Mecha Forge: Idle Robot Battle · v1.0.0</div>
           </div>
         </div>
         <p class="justified-copy">
-          Mecha Forge: Hangar Idle is a high-craft 2D portrait idle &amp; action mecha game by F7 Developer. Command automated welding gantries, launch six distinct titanium mecha classes, equip modular weapons, deploy a 3-mecha squad, and crush colossal orbital bosses in real-time combat.
+          Mecha Forge: Idle Robot Battle is a high-craft 2D portrait idle &amp; action mecha game by F7 Developer. Command automated welding gantries, launch six distinct titanium mecha classes, equip modular weapons, deploy a 3-mecha squad, and crush colossal orbital bosses in real-time combat.
         </p>
         <div class="modal-btn-row">
           <button id="about-rate" class="btn-primary">Rate ★</button>

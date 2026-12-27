@@ -16,7 +16,7 @@
         <!-- Google AdMob App ID (Official Google Test ID — replace with F7 Developer production App ID before Play Store release) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-6279186647593327~6118366848" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"

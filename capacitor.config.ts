@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.f7developer.mechaforge',
-  appName: 'Mecha Forge: Hangar Idle',
+  appName: 'Mecha Forge: Idle Robot Battle',
   webDir: 'dist',
   backgroundColor: '#07060C',
   android: {

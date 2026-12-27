@@ -24,6 +24,7 @@ import com.android.billingclient.api.BillingClientStateListener;
 import com.android.billingclient.api.BillingFlowParams;
 import com.android.billingclient.api.BillingResult;
 import com.android.billingclient.api.ProductDetails;
+import com.android.billingclient.api.PendingPurchasesParams;
 import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
@@ -58,9 +59,9 @@ import java.util.List;
 public class F7NativeBridgePlugin extends Plugin implements PurchasesUpdatedListener {
 
     // Official Google AdMob Test Unit IDs (replace with production IDs before Play Store publish)
-    private static final String BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/6300978111";
-    private static final String INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-3940256099942544/1033173712";
-    private static final String REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917";
+    private static final String BANNER_AD_UNIT_ID = "ca-app-pub-6279186647593327/3795455836";
+    private static final String INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-6279186647593327/7754882142";
+    private static final String REWARDED_AD_UNIT_ID = "ca-app-pub-6279186647593327/7699041823";
 
     // Google Play Console non-consumable In-App Product ID (USD 4.99)
     private static final String SKU_REMOVE_ADS = "remove_ads_499";
@@ -88,7 +89,7 @@ public class F7NativeBridgePlugin extends Plugin implements PurchasesUpdatedList
         if (activity == null) return;
         billingClient = BillingClient.newBuilder(activity)
             .setListener(this)
-            .enablePendingPurchases()
+            .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
             .build();
         billingClient.startConnection(new BillingClientStateListener() {
             @Override
@@ -342,7 +343,10 @@ public class F7NativeBridgePlugin extends Plugin implements PurchasesUpdatedList
             ))
             .build();
 
-        billingClient.queryProductDetailsAsync(params, (billingResult, productDetailsList) -> {
+        billingClient.queryProductDetailsAsync(params, (billingResult, productDetailsResult) -> {
+            List<ProductDetails> productDetailsList = productDetailsResult == null
+                ? null
+                : productDetailsResult.getProductDetailsList();
             if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK
                 || productDetailsList == null
                 || productDetailsList.isEmpty()) {
